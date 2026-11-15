@@ -12,6 +12,9 @@ import UserManagement from './components/Admin/UserManagement';
 import RegisterPage from './components/Auth/RegisterPage';
 import ChangePasswordPage from './components/Auth/ChangePasswordPage';
 import { CallProvider } from './contexts/CallContext';
+import RootRoute from './components/Landing/RootRoute';
+import ForgotPasswordPage from './components/Auth/ForgotPasswordPage';
+import ResetPasswordPage from './components/Auth/ResetPasswordPage';
 // Protected route component
 const ProtectedRoute: React.FC<{ 
   children: React.ReactNode;
@@ -53,16 +56,19 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/cambiar-password" element={<ChangePasswordPage />} />
+            {/* English New Path: landing pública (visitantes) / redirección al portal (con sesión) */}
+            <Route path="/" element={<RootRoute />} />
+            <Route path="/recuperar-password" element={<ForgotPasswordPage />} />
+            <Route path="/restablecer-password" element={<ResetPasswordPage />} />
             
+            {/* Portal: layout protegido sin path propio (la raíz ahora es la landing) */}
             <Route 
-              path="/" 
               element={
                 <ProtectedRoute>
                   <Layout />
                 </ProtectedRoute>
               }
             >
-            <Route index element={<Navigate to="/rooms" replace />} />
               
               <Route 
                 path="rooms" 

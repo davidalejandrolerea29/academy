@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import logo from '../../assets/logo.png';
@@ -147,6 +147,15 @@ const LoginPage: React.FC = () => {
             </button>
           </div>
         </form>
+
+        <div className="flex items-center justify-between text-sm">
+          <Link to="/recuperar-password" className="text-orange-600 hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
+          <Link to="/" className="text-gray-500 hover:underline">
+            Volver al inicio
+          </Link>
+        </div>
       </div>
     </div>
   );
