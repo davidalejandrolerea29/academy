@@ -1,20 +1,25 @@
 import React from 'react';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, PenLine } from 'lucide-react';
 import { buildWhatsAppUrl, WHATSAPP_NUMBER } from '../../content/landing';
 
-/** Botón flotante de WhatsApp. No se muestra si VITE_WHATSAPP_NUMBER no está configurado. */
+/**
+ * Botón flotante animado. Con VITE_WHATSAPP_NUMBER abre WhatsApp;
+ * sin número configurado lleva al formulario de inscripción.
+ */
 const WhatsAppButton: React.FC = () => {
-  if (!WHATSAPP_NUMBER) return null;
+  const hasWa = Boolean(WHATSAPP_NUMBER);
   return (
     <a
-      href={buildWhatsAppUrl('Hola English New Path, quiero información sobre las clases de inglés.')}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Escribinos por WhatsApp"
-      className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-green-500 px-4 py-3 text-white shadow-lg hover:bg-green-600 transition-colors"
+      href={hasWa ? buildWhatsAppUrl('Hola English New Path, quiero información sobre las clases de inglés.') : '#inscripcion'}
+      {...(hasWa ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      aria-label={hasWa ? 'Escribinos por WhatsApp' : 'Ir al formulario de inscripción'}
+      className={`enp-fab group fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full px-4 py-3 text-white shadow-xl transition-transform hover:scale-105 ${hasWa ? 'bg-green-500 shadow-green-500/40' : 'bg-gradient-to-br from-orange-500 to-amber-400 shadow-orange-500/40'}`}
     >
-      <MessageCircle className="h-6 w-6" />
-      <span className="hidden sm:inline font-medium">WhatsApp</span>
+      <span className={`enp-fab-ring ${hasWa ? 'bg-green-500/50' : 'bg-orange-500/50'}`} aria-hidden="true" />
+      <span className="enp-wiggle relative">
+        {hasWa ? <MessageCircle className="h-6 w-6" /> : <PenLine className="h-6 w-6" />}
+      </span>
+      <span className="relative hidden font-semibold sm:inline">{hasWa ? 'WhatsApp' : 'Inscribirme'}</span>
     </a>
   );
 };
