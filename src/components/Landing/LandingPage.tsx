@@ -8,6 +8,7 @@ import logo from '../../assets/logo.png';
 import mascota from '../../assets/mascota-aguila.webp';
 import { buildWhatsAppUrl, landingContent as c, WHATSAPP_NUMBER } from '../../content/landing';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta';
+import Differentiators from './Differentiators';
 import InquiryForm from './InquiryForm';
 import WhatsAppButton from './WhatsAppButton';
 import { tiltHandlers, useCountUp, useParallax, useRevealAll, useScrolled, useScrollProgress } from './effects';
@@ -16,9 +17,10 @@ import './landing.css';
 const programIcons = [Users, GraduationCap, Briefcase, BookOpen];
 
 const navLinks = [
+  { href: '#diferenciales', label: 'Diferenciales' },
   { href: '#programas', label: 'Programas' },
   { href: '#metodologia', label: 'Metodología' },
-  { href: '#docentes', label: 'Docentes' },
+  ...(c.showTeachers ? [{ href: '#docentes', label: 'Docentes' }] : []),
   { href: '#preguntas', label: 'Preguntas' },
   { href: '#inscripcion', label: 'Inscripción' },
 ];
@@ -66,7 +68,7 @@ const LandingPage: React.FC = () => {
 
   useDocumentMeta(
     `${c.brand} · ${c.tagline}`,
-    'Clases de inglés online en vivo para adultos, niños, empresas y exámenes. Consultá e inscribite en English New Path.',
+    'Clases de inglés online individuales 1 a 1 en vivo, con portal propio y plan de aprendizaje personalizado. Consultá e inscribite en English New Path.',
   );
 
   const titleWords = c.hero.title.split(' ');
@@ -218,6 +220,9 @@ const LandingPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Diferenciales: portal propio, clases individuales y planificación didáctica */}
+        <Differentiators />
+
         {/* Programas */}
         <section id="programas" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
           <SectionTitle eyebrow="Programas" title="Un plan para cada objetivo" />
@@ -273,7 +278,8 @@ const LandingPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Docentes */}
+        {/* Docentes (oculto hasta tener material real: c.showTeachers) */}
+        {c.showTeachers && (
         <section id="docentes" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
           <SectionTitle eyebrow="Docentes" title="Profesores que te acompañan" />
           <div className="grid gap-6 sm:grid-cols-3">
@@ -292,8 +298,10 @@ const LandingPage: React.FC = () => {
             ))}
           </div>
         </section>
+        )}
 
-        {/* Testimonios */}
+        {/* Testimonios (oculto hasta tener material real: c.showTestimonials) */}
+        {c.showTestimonials && (
         <section className="relative overflow-hidden bg-gradient-to-br from-orange-500 via-orange-600 to-amber-500 py-20 text-white">
           <div className="enp-orb left-1/4 top-0 h-64 w-64 bg-white/30" aria-hidden="true" />
           <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
@@ -309,6 +317,7 @@ const LandingPage: React.FC = () => {
             </div>
           </div>
         </section>
+        )}
 
         {/* Preguntas frecuentes */}
         <section id="preguntas" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-20 sm:px-6">

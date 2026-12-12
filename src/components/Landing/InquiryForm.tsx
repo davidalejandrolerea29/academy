@@ -33,6 +33,14 @@ const InquiryForm: React.FC = () => {
     setSending(true);
     setError(null);
     setSuccess(null);
+    // DEMO (solo visual): no se llama a la API; se simula la respuesta.
+    if (import.meta.env.VITE_LANDING_DEMO === 'true') {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setSuccess('Demo: envío deshabilitado. En esta versión de muestra el formulario no envía datos.');
+      setForm({ name: '', email: '', phone: '', program: '', level: '', preferred_schedule: '', message: '', website: '' });
+      setSending(false);
+      return;
+    }
     try {
       const result = await submitInquiry({
         type,
