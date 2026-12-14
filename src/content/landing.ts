@@ -10,6 +10,10 @@ export const WHATSAPP_NUMBER: string = (import.meta.env.VITE_WHATSAPP_NUMBER as 
 export const buildWhatsAppUrl = (text: string) =>
   `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
+/** URL del chatbot Pathy que se muestra en el widget flotante de la landing. */
+export const PATHY_URL: string =
+  (import.meta.env.VITE_PATHY_URL as string | undefined) || 'https://english-new-path-chatbot.vercel.app';
+
 export const landingContent = {
   brand: 'English New Path',
   tagline: 'Academia de Inglés online',

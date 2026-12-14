@@ -11,6 +11,7 @@ import { useDocumentMeta } from '../../hooks/useDocumentMeta';
 import Differentiators from './Differentiators';
 import InquiryForm from './InquiryForm';
 import WhatsAppButton from './WhatsAppButton';
+import PathyWidget from './PathyWidget';
 import { tiltHandlers, useCountUp, useParallax, useRevealAll, useScrolled, useScrollProgress } from './effects';
 import './landing.css';
 
@@ -395,6 +396,7 @@ const LandingPage: React.FC = () => {
       </footer>
 
       <WhatsAppButton />
+      <PathyWidget />
     </div>
   );
 };
