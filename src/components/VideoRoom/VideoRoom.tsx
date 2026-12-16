@@ -2584,4 +2584,11 @@ const VideoRoom: React.FC<VideoRoomProps> = ({
     );
 };
 
-export default VideoRoom;
+// Staging intentionally does not open WebRTC, even when the browser
+// could reach public STUN/TURN independently of the site's CSP.
+const StageVideoRoom: React.FC<VideoRoomProps> = (props) =>
+    import.meta.env.VITE_ENGLISH_STAGING === 'true'
+        ? <p>Las videollamadas están deshabilitadas en este entorno de pruebas.</p>
+        : <VideoRoom {...props} />;
+
+export default StageVideoRoom;
