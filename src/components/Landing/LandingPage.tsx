@@ -389,7 +389,7 @@ const LandingPage: React.FC = () => {
           <div className="flex gap-5">
             <Link to="/login" className="enp-navlink hover:text-white">Portal de alumnos</Link>
             {WHATSAPP_NUMBER && (
-              {WHATSAPP_NUMBER && <a href={buildWhatsAppUrl('Hola English New Path')} target="_blank" rel="noopener noreferrer" className="enp-navlink hover:text-white">WhatsApp</a>}
+              <a href={buildWhatsAppUrl('Hola English New Path')} target="_blank" rel="noopener noreferrer" className="enp-navlink hover:text-white">WhatsApp</a>
             )}
           </div>
         </div>
