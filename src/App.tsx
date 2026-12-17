@@ -15,6 +15,7 @@ import LibraryExplorer from './components/Library/LibraryExplorer';
 import BrandLoader from './components/UI/BrandLoader';
 import { CallProvider } from './contexts/CallContext';
 import { isDevPreview } from './config/devPreview';
+import StageCheckout from './components/Checkout/StageCheckout';
 // Protected route component
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
@@ -56,6 +57,10 @@ function App() {
             <Route path="/login" element={isDevPreview ? <Navigate to="/rooms" replace /> : <LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/cambiar-password" element={<ChangePasswordPage />} />
+
+            {import.meta.env.VITE_ENGLISH_STAGING === 'true' && (
+              <Route path="/checkout-prueba" element={<ProtectedRoute allowedRoles={['Student']}><StageCheckout /></ProtectedRoute>} />
+            )}
 
             <Route
               path="/"
