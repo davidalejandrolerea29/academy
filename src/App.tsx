@@ -15,7 +15,12 @@ import LibraryExplorer from './components/Library/LibraryExplorer';
 import BrandLoader from './components/UI/BrandLoader';
 import { CallProvider } from './contexts/CallContext';
 import { isDevPreview } from './config/devPreview';
+import LandingPage from './components/Landing/LandingPage';
+import RootRoute from './components/Landing/RootRoute';
+import ForgotPasswordPage from './components/Auth/ForgotPasswordPage';
+import ResetPasswordPage from './components/Auth/ResetPasswordPage';
 import StageCheckout from './components/Checkout/StageCheckout';
+const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
 // Protected route component
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
@@ -55,10 +60,16 @@ function App() {
         <CallProvider>
           <Routes>
             <Route path="/login" element={isDevPreview ? <Navigate to="/rooms" replace /> : <LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/cambiar-password" element={<ChangePasswordPage />} />
+            {!isStaging && <Route path="/register" element={<RegisterPage />} />}
+            <Route path="/cambiar-password" element={<ProtectedRoute><ChangePasswordPage /></ProtectedRoute>} />
 
-            {import.meta.env.VITE_ENGLISH_STAGING === 'true' && (
+            {isStaging && <>
+              <Route path="/" element={<RootRoute />} />
+              <Route path="/presentacion" element={<LandingPage />} />
+              <Route path="/recuperar-password" element={<ForgotPasswordPage />} />
+              <Route path="/restablecer-password" element={<ResetPasswordPage />} />
+            </>}
+            {isStaging && (
               <Route path="/checkout-prueba" element={<ProtectedRoute allowedRoles={['Student']}><StageCheckout /></ProtectedRoute>} />
             )}
 
@@ -70,16 +81,16 @@ function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<Navigate to="/rooms" replace />} />
+              {!isStaging && <Route index element={<Navigate to="/rooms" replace />} />}
 
               <Route
                 path="rooms"
                 element={<RoomManagementPage />}
               />
 
-              {/* <Route 
-                path="rooms/:roomId" 
-                element={<VideoRoom />} 
+              {/* <Route
+                path="rooms/:roomId"
+                element={<VideoRoom />}
               />
                */}
               <Route

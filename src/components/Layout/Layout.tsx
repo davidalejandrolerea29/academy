@@ -42,7 +42,7 @@ const Layout: React.FC = () => {
   // ---------------------------------------------------
 
   useEffect(() => {
-    if (isDevPreview) {
+    if (isDevPreview || import.meta.env.VITE_ENGLISH_STAGING === 'true') {
       setIsConnecting(false);
       return;
     }
@@ -140,6 +140,9 @@ const Layout: React.FC = () => {
   const getConnectionStatus = () => {
     if (!currentUser) {
       return null; // No mostrar si no hay usuario logueado
+    }
+    if (import.meta.env.VITE_ENGLISH_STAGING === 'true') {
+      return <span className="text-xs text-slate-500">Tiempo real desactivado en pruebas</span>;
     }
     if (isConnecting) {
       return (
@@ -292,6 +295,8 @@ const Layout: React.FC = () => {
                   <span className="block rounded-xl border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-800">
                     Vista previa local · Datos de ejemplo
                   </span>
+                ) : import.meta.env.VITE_ENGLISH_STAGING === 'true' ? (
+                  <span className="block text-xs text-slate-500">Videollamadas y prueba de velocidad desactivadas en testing.</span>
                 ) : <ConnectionWidget
                   webSocketConnected={isWebSocketConnected}
                   isConnecting={isConnecting}

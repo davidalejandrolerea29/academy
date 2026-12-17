@@ -26,7 +26,7 @@ const API_URL = import.meta.env.VITE_API_URL;
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => isDevPreview ? previewUser : null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => !isDevPreview && Boolean(localStorage.getItem('token')));
   const [error, setError] = useState<string | null>(null);
 
   const clearError = () => setError(null); // ✅ FUNCIÓN PARA LIMPIAR ERROR
@@ -171,7 +171,7 @@ const login = async (email: string, password: string) => {
   const fetchCurrentUser = async () => {
     if (isDevPreview) return;
     const token = localStorage.getItem('token');
-    if (!token) return;
+    if (!token) { setLoading(false); return; }
 
     setLoading(true);
     try {

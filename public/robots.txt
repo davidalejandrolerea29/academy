@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /rooms
+Disallow: /messages
+Disallow: /admin
+Disallow: /cambiar-password
+Disallow: /restablecer-password

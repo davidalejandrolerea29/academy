@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import logo from '../../assets/logo.png';
@@ -84,6 +84,8 @@ const LoginPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {import.meta.env.VITE_ENGLISH_STAGING === 'true' && <Link to="/recuperar-password" className="block text-center text-orange-700 hover:underline">¿Olvidaste tu contraseña?</Link>}
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">

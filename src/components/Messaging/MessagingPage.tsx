@@ -121,7 +121,7 @@ const MessagingPage: React.FC = () => {
   // --- WebSocket real-time (direct + observation + counters) ---
   useEffect(() => {
     if (!currentUser?.token) return;
-    if (isDevPreview) {
+    if (isDevPreview || import.meta.env.VITE_ENGLISH_STAGING === 'true') {
       fetchUnreadCounts();
       return;
     }
