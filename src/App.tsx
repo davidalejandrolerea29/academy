@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 
 // Components
@@ -20,6 +20,8 @@ import RootRoute from './components/Landing/RootRoute';
 import ForgotPasswordPage from './components/Auth/ForgotPasswordPage';
 import ResetPasswordPage from './components/Auth/ResetPasswordPage';
 import StageCheckout from './components/Checkout/StageCheckout';
+import StageEnrollment from './components/StageLearning/StageEnrollment';
+import StageLearning from './components/StageLearning/StageLearning';
 const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
 // Protected route component
 const ProtectedRoute: React.FC<{
@@ -27,6 +29,7 @@ const ProtectedRoute: React.FC<{
   allowedRoles?: string[];
 }> = ({ children, allowedRoles }) => {
   const { currentUser, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -37,7 +40,7 @@ const ProtectedRoute: React.FC<{
   }
 
   if (!currentUser) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={isStaging && location.pathname === '/plan-de-prueba' ? { stageLearning: true } : undefined} />;
   }
 
   if (allowedRoles) {
@@ -66,6 +69,8 @@ function App() {
             {isStaging && <>
               <Route path="/" element={<RootRoute />} />
               <Route path="/presentacion" element={<LandingPage />} />
+              <Route path="/registro-prueba" element={<StageEnrollment />} />
+              <Route path="/plan-de-prueba" element={<ProtectedRoute allowedRoles={['Student']}><StageLearning /></ProtectedRoute>} />
               <Route path="/recuperar-password" element={<ForgotPasswordPage />} />
               <Route path="/restablecer-password" element={<ResetPasswordPage />} />
             </>}

@@ -1,0 +1,61 @@
+const API_ROOT = '/api/v1/stage-learning';
+
+export type SamplePlan = { code: string; classes: number; days: number; amount: number | string; currency: string };
+export type ActivePlan = { code: string; remaining: number; expiresAt: string };
+export type SampleSlot = { id: number | string; startsAt: string; endsAt: string; available: boolean };
+export type Reservation = { id: number | string; slotId: number | string; startsAt: string; endsAt: string };
+export type Dashboard = {
+  plans: SamplePlan[];
+  activePlan: ActivePlan | null;
+  slots: SampleSlot[];
+  reservations: Reservation[];
+  sandboxEnabled: boolean;
+};
+export type SandboxOrder = { orderId: string; approvalUrl: string };
+
+export async function stageLearningRequest<T>(
+  path: string,
+  options: { token?: string; body?: object; signal?: AbortSignal; post?: boolean } = {},
+): Promise<T> {
+  const { token, body, signal, post } = options;
+  const response = await fetch(API_ROOT + path, {
+    method: body || post ? 'POST' : 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    headers: {
+      Accept: 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal,
+  });
+
+  const data = await response.json().catch(() => null);
+  if (response.ok && data) return data as T;
+  const fields = data?.errors && typeof data.errors === 'object' ? Object.values(data.errors).flat() : [];
+  const detail = fields.filter((x): x is string => typeof x === 'string').join(' ').slice(0, 400);
+  if (response.status === 401) throw new Error('Tu sesión venció. Volvé a iniciar sesión.');
+  if (response.status === 429) throw new Error('Hiciste varias solicitudes. Esperá un momento y reintentá.');
+  if (response.status < 500 && (detail || typeof data?.message === 'string')) {
+    throw new Error(detail || data.message.slice(0, 400));
+  }
+  throw new Error('No pudimos completar la solicitud de prueba. Intentá de nuevo.');
+}
+
+export function safeSandboxOrder(value: unknown): SandboxOrder | null {
+  if (!value || typeof value !== 'object') return null;
+  const { orderId, approvalUrl } = value as Partial<SandboxOrder>;
+  if (typeof orderId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(orderId) ||
+      typeof approvalUrl !== 'string') return null;
+  try {
+    const url = new URL(approvalUrl);
+    if (url.protocol !== 'https:' || url.hostname !== 'www.sandbox.paypal.com' ||
+        url.port || url.username || url.password ||
+        !['/checkoutnow', '/webscr', '/cgi-bin/webscr'].includes(url.pathname)) return null;
+    return { orderId, approvalUrl: url.href };
+  } catch {
+    return null;
+  }
+}

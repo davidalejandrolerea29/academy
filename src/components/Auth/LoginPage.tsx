@@ -1,12 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import logo from '../../assets/logo.png';
 import BrandLoader from '../UI/BrandLoader';
 
+const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
 const LoginPage: React.FC = () => {
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const stageLearning = isStaging && location.state?.stageLearning === true;
+  const stageEnrollmentEmail = stageLearning && typeof location.state?.stageEnrollmentEmail === 'string'
+    ? location.state.stageEnrollmentEmail : '';
+  const [email, setEmail] = useState(stageEnrollmentEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -34,14 +39,16 @@ const LoginPage: React.FC = () => {
       case 'Admin':
         navigate('/admin');
         break;
-      case 'Teacher':
       case 'Student':
+        navigate(stageLearning ? '/plan-de-prueba' : '/rooms', { replace: stageLearning });
+        break;
+      case 'Teacher':
         navigate('/rooms');
         break;
       default:
         navigate('/');
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, stageLearning]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,7 +92,11 @@ const LoginPage: React.FC = () => {
           </div>
         )}
 
-        {import.meta.env.VITE_ENGLISH_STAGING === 'true' && <Link to="/recuperar-password" className="block text-center text-orange-700 hover:underline">¿Olvidaste tu contraseña?</Link>}
+        {isStaging && <div className="space-y-2 text-center text-sm">
+          {stageEnrollmentEmail && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Cuenta de prueba creada. Iniciá sesión para elegir un plan.</p>}
+          <Link to="/recuperar-password" className="block text-orange-700 hover:underline">¿Olvidaste tu contraseña?</Link>
+          <Link to="/registro-prueba" className="block font-semibold text-orange-700 hover:underline">Crear cuenta de alumno de prueba</Link>
+        </div>}
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">

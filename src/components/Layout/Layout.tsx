@@ -245,6 +245,13 @@ const Layout: React.FC = () => {
                   Salas de Clase
                 </NavLink>
 
+                {import.meta.env.VITE_ENGLISH_STAGING === 'true' && currentUser.role?.description === 'Student' && (
+                  <NavLink to="/plan-de-prueba" onClick={closeSidebar}
+                    className="app-nav-link flex items-center px-4 text-sm font-medium text-orange-700 hover:bg-orange-50">
+                    Plan y reservas de prueba
+                  </NavLink>
+                )}
+
                 <NavLink
                   to="/messages"
                   className={({ isActive }) => `
