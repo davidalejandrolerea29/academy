@@ -7,6 +7,7 @@ type Status = 'unavailable' | 'scheduled' | 'ready' | 'elapsed';
 type VideoResponse = { videoStatus: Status; meeting?: { url: string; token: string; expiresAt: string } };
 const host = (import.meta.env.VITE_ENGLISH_INTERVIEW_DAILY_HOST ?? '').trim().toLowerCase();
 const configured = import.meta.env.VITE_ENGLISH_STAGING === 'true' && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.daily\.co$/.test(host);
+export const interviewVideoEnabled = configured;
 const copies: Record<Status, string> = {
   unavailable: 'La entrevista está agendada. La videollamada todavía no está disponible.',
   scheduled: 'Podés entrar a partir de cinco minutos antes de la entrevista.',
@@ -45,8 +46,8 @@ function Person({person}: {person: DailyParticipant}) {
   const video = person.tracks.video;
   const audio = person.tracks.audio;
   return <article className="min-w-0 overflow-hidden rounded-xl bg-slate-900 text-white">
-    {video.state === 'playable' ? <Track track={video.persistentTrack} video muted /> : <div className="grid aspect-video place-items-center text-slate-200"><CameraOff size={24} aria-label="Cámara apagada"/></div>}
-    {!person.local && audio.state === 'playable' && <Track track={audio.persistentTrack} video={false}/>}
+    {video.state === 'playable' ? <Track track={video.persistentTrack ?? video.track} video muted /> : <div className="grid aspect-video place-items-center text-slate-200"><CameraOff size={24} aria-label="Cámara apagada"/></div>}
+    {!person.local && audio.state === 'playable' && <Track track={audio.persistentTrack ?? audio.track} video={false}/>}
     <p className="truncate px-3 py-2 text-sm text-white">{person.local ? 'Vos' : person.user_name || 'Participante'}</p>
   </article>;
 }
@@ -82,6 +83,9 @@ export default function InterviewVideo({id, token}: {id: number | string; token:
     }
   }
   useEffect(() => {
+    setInCall(false);
+    setPending(false);
+    setParticipants([]);
     if (configured && path) void check();
     return () => { generation.current++; busy.current = false; request.current?.abort(); closeCall(); };
   // A change of authorized identity, reservation or page cancels any pending call.

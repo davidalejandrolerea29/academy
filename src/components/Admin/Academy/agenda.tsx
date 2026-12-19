@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, GraduationCap, Video } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { AcademyCalendar, AcademyEvent, adminDate, adminDay, adminRequest } from '../../../services/stageAdmin';
-import InterviewVideo from '../../StageLearning/InterviewVideo';
+import InterviewVideo, { interviewVideoEnabled } from '../../StageLearning/InterviewVideo';
 import { Empty } from './insights';
 
 const monthFmt = new Intl.DateTimeFormat('es-AR', {month:'long', year:'numeric', timeZone:'UTC'});
@@ -98,7 +98,8 @@ export default function Agenda({ mode, token }: { mode: 'agenda' | 'interviews';
             <ul className="aa-event-list">{events.map(event => <li key={event.id} data-kind={event.type}>
               {event.type === 'interview' ? <GraduationCap size={19}/> : <Video size={19}/>}
               <div><strong>{eventLabel(event)}</strong><small>{event.student?.name || (event.type === 'interview' ? 'Alumno sin nombre' : '')}{event.teacher?.name ? (event.student ? ' · ' : '') + event.teacher.name : (event.type === 'teacher_call' ? 'Sin profesor asignado' : '')}</small>
-                {event.type === 'interview' && /^interview-[1-9]\d{0,17}$/.test(event.id) &&
+                {event.type === 'interview' && !interviewVideoEnabled && <small>Videollamada todavía sin enlace.</small>}
+                {event.type === 'interview' && interviewVideoEnabled && /^interview-[1-9]\d{0,17}$/.test(event.id) &&
                   <button type="button" className="aa-outline mt-2" aria-expanded={videoId === event.id}
                     onClick={() => setVideoId(videoId === event.id ? undefined : event.id)}>
                     {videoId === event.id ? 'Cerrar sala' : 'Ver videollamada'}
