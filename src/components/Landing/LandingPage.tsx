@@ -157,7 +157,7 @@ const LandingPage: React.FC = () => {
               <p className="enp-reveal mt-5 text-sm text-white/60" style={{ '--rd': '800ms' } as React.CSSProperties}>
                 ¿Ya eres alumno? <Link to="/login" className="font-semibold text-amber-300 hover:underline">Ingresa al portal</Link>
                 {import.meta.env.VITE_ENGLISH_STAGING === 'true' && <>
-                  {' · '}<Link to="/registro-prueba" className="font-semibold text-amber-300 hover:underline">Crear cuenta de prueba</Link>
+                  {' · '}<Link to="/registro-prueba" className="font-semibold text-amber-300 hover:underline">Crear cuenta de alumno</Link>
                 </>}
               </p>
             </div>

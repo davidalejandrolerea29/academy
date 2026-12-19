@@ -97,7 +97,7 @@ const PathyWidget: React.FC = () => {
           </div>
           {isStaging ? (
             <div className="p-5 text-sm text-slate-700">
-              <p>Esta es la vista de prueba de Pathy. No está conectada al asistente público y no envía mensajes.</p>
+              <p>Esta es la vista previa de Pathy. No está conectada al asistente público y no envía mensajes.</p>
               <a href="#inscripcion" onClick={closePanel} className="mt-3 inline-block font-semibold text-orange-700">Ver formulario de consulta</a>
             </div>
           ) : <iframe

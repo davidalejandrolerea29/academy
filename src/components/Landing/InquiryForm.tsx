@@ -66,7 +66,7 @@ const InquiryForm: React.FC = () => {
     <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl bg-white p-6 shadow-lg sm:p-8">
       {import.meta.env.VITE_ENGLISH_STAGING === 'true' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          Formulario de prueba. Usá datos ficticios: no se envía correo ni se contacta a nadie.
+          Entorno Sandbox. No ingreses datos reales de clientes.
         </p>
       )}
       <div className="grid grid-cols-2 gap-2 rounded-lg bg-gray-100 p-1" role="tablist" aria-label="Tipo de formulario">

@@ -31,7 +31,7 @@ export default function StageCheckout() {
         if (data.mode !== 'simulation' || !data.offer) throw new Error();
         setOffer(data.offer);
       })
-      .catch(() => { if (!controller.signal.aborted) setError('No se pudo cargar el plan de prueba.'); });
+      .catch(() => { if (!controller.signal.aborted) setError('No se pudo cargar el plan.'); });
     return () => controller.abort();
   }, [token]);
 
@@ -56,13 +56,13 @@ export default function StageCheckout() {
 
   return <main className="mx-auto mt-12 max-w-xl space-y-5 p-6">
     <Link className="underline" to="/rooms">Volver al portal</Link>
-    <h1 className="text-2xl font-bold">Checkout de PayPal · Prueba</h1>
+    <h1 className="text-2xl font-bold">Checkout de PayPal · Sandbox</h1>
     <p>Simulación interna. No contacta a PayPal, no cobra ni acredita clases.</p>
     {error && <p role="alert">{error}</p>}
     {!offer && !error && <p role="status">Cargando plan ficticio…</p>}
     {offer && <>
       <h2 className="text-xl font-semibold">{offer.label}</h2>
-      <p>{offer.currency} {offer.amount} de prueba</p>
+      <p>{offer.currency} {offer.amount} en Sandbox</p>
       <label className="flex items-start gap-2">
         <input type="checkbox" checked={accepted} disabled={busy} onChange={event => {setAccepted(event.target.checked); setOutcome(undefined);}} />
         {offer.terms}

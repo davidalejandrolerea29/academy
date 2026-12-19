@@ -41,7 +41,7 @@ export async function stageLearningRequest<T>(
   if (response.status < 500 && (detail || typeof data?.message === 'string')) {
     throw new Error(detail || data.message.slice(0, 400));
   }
-  throw new Error('No pudimos completar la solicitud de prueba. Intentá de nuevo.');
+  throw new Error('No pudimos completar la solicitud. Intentá de nuevo.');
 }
 
 export function safeSandboxOrder(value: unknown): SandboxOrder | null {

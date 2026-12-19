@@ -93,9 +93,9 @@ const LoginPage: React.FC = () => {
         )}
 
         {isStaging && <div className="space-y-2 text-center text-sm">
-          {stageEnrollmentEmail && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Cuenta de prueba creada. Iniciá sesión para elegir un plan.</p>}
+          {stageEnrollmentEmail && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Cuenta creada. Iniciá sesión para elegir un plan.</p>}
           <Link to="/recuperar-password" className="block text-orange-700 hover:underline">¿Olvidaste tu contraseña?</Link>
-          <Link to="/registro-prueba" className="block font-semibold text-orange-700 hover:underline">Crear cuenta de alumno de prueba</Link>
+          <Link to="/registro-prueba" className="block font-semibold text-orange-700 hover:underline">Crear cuenta de alumno</Link>
         </div>}
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
