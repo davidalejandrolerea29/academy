@@ -21,6 +21,8 @@ import ResetPasswordPage from './components/Auth/ResetPasswordPage';
 import StageCheckout from './components/Checkout/StageCheckout';
 import StageEnrollment from './components/StageLearning/StageEnrollment';
 import StageLearning from './components/StageLearning/StageLearning';
+import StudentPaymentGate from './components/StageLearning/StudentPaymentGate';
+import { recurringStageUi, stageRenewalPath } from './services/stageLearning';
 import InterviewClassroom from './components/StageLearning/InterviewClassroom';
 import { stageAdminDestination, stageStudentDestination } from './services/stageAdmin';
 import AcademyAdmin, { academySections } from './components/Admin/Academy/AcademyAdmin';
@@ -29,7 +31,8 @@ const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
   allowedRoles?: string[];
-}> = ({ children, allowedRoles }) => {
+  gatePortal?: boolean;
+}> = ({ children, allowedRoles, gatePortal = false }) => {
   const { currentUser, loading } = useAuth();
   const location = useLocation();
 
@@ -56,6 +59,11 @@ const ProtectedRoute: React.FC<{
 
 
 
+  const studentPortal = /^\/(?:rooms|messages|library|entrevista)(?:\/|$)/.test(location.pathname);
+  if (recurringStageUi && gatePortal && studentPortal && currentUser.role?.description === 'Student') {
+    if (!currentUser.token) return <Navigate to="/login" replace />;
+    return <StudentPaymentGate token={currentUser.token}>{children}</StudentPaymentGate>;
+  }
   return <>{children}</>;
 };
 
@@ -87,13 +95,13 @@ function App() {
               <Route path="/restablecer-password" element={<ResetPasswordPage />} />
             </>}
             {isStaging && (
-              <Route path="/checkout-prueba" element={<ProtectedRoute allowedRoles={['Student']}><StageCheckout /></ProtectedRoute>} />
+              <Route path="/checkout-prueba" element={<ProtectedRoute allowedRoles={['Student']}>{recurringStageUi ? <Navigate to={stageRenewalPath} replace /> : <StageCheckout />}</ProtectedRoute>} />
             )}
 
             <Route
               path="/"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute gatePortal>
                   <Layout />
                 </ProtectedRoute>
               }

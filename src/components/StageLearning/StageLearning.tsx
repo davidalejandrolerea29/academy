@@ -3,7 +3,7 @@ import '../Landing/landing.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Dashboard, safeSandboxOrder, SandboxOrder, StageLearningError, stageLearningRequest } from '../../services/stageLearning';
+import { Dashboard, safeSandboxOrder, SandboxOrder, StageLearningError, stageLearningRequest, recurringStageUi, safeSandboxSubscriptionLink, isStageAccess, type StageAccess, type StageSubscriptionStatus } from '../../services/stageLearning';
 import { Link } from 'react-router-dom';
 import InterviewCalendar, { interviewDate, interviewHours, interviewTimezone } from './InterviewCalendar';
 
@@ -30,6 +30,9 @@ export default function StageLearning() {
   const token = currentUser?.token;
   const accountKey = 'enp:sandbox-order:' + (currentUser?.id ?? '');
   const [dashboard, setDashboard] = useState<Dashboard>();
+  const [access, setAccess] = useState<StageAccess>();
+  const [monthly, setMonthly] = useState<StageSubscriptionStatus>();
+  const [newApprovalUrl, setNewApprovalUrl] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [planCode, setPlanCode] = useState('');
   const [showPayment, setShowPayment] = useState(false);
@@ -43,19 +46,33 @@ export default function StageLearning() {
   const session = useRef(token);
   session.current = token;
 
-  async function load(accessToken: string) {
+  async function load(accessToken: string, quiet = false) {
     refresh.current?.abort();
     const controller = new AbortController();
     refresh.current = controller;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
-      const data = await stageLearningRequest<Dashboard>('/dashboard?booking=interview', { token: accessToken, signal: controller.signal });
+      const options = { token: accessToken, signal: controller.signal };
+      const [data, eligibility, subscriptions] = await Promise.all([
+        stageLearningRequest<Dashboard>('/dashboard?booking=interview', options),
+        recurringStageUi ? stageLearningRequest<unknown>('/access', options) : Promise.resolve(undefined),
+        recurringStageUi ? stageLearningRequest<StageSubscriptionStatus>('/subscriptions/status', options) : Promise.resolve(undefined),
+      ]);
       if (controller.signal.aborted || session.current !== accessToken) return true;
       if (!Array.isArray(data.plans) || !Array.isArray(data.slots) || !Array.isArray(data.reservations)) {
         throw new Error('No pudimos leer los datos de tu plan.');
       }
+      if (recurringStageUi) {
+        if (!isStageAccess(eligibility) || typeof subscriptions?.enabled !== 'boolean' ||
+            (subscriptions.subscription !== null && (!subscriptions.subscription || typeof subscriptions.subscription.checkoutPending !== 'boolean'))) {
+          throw new Error('No pudimos verificar la modalidad de pago. Actualizá para reintentar.');
+        }
+        setAccess(eligibility);
+        setMonthly(subscriptions);
+        setNewApprovalUrl(null);
+      }
       setDashboard(data);
-      if (data.activePlan) {
+      if (data.activePlan && (!recurringStageUi || (isStageAccess(eligibility) && eligibility.status === 'active' && !eligibility.needsPayment))) {
         rememberOrder(null);
         setAccepted(false);
       }
@@ -63,6 +80,7 @@ export default function StageLearning() {
       return true;
     } catch (e) {
       if (controller.signal.aborted || session.current !== accessToken) return true;
+      if (recurringStageUi) { setDashboard(undefined); setAccess(undefined); setMonthly(undefined); setNewApprovalUrl(null); }
       setError(e instanceof Error ? e.message : 'No pudimos cargar tu plan.');
       return false;
     } finally {
@@ -73,6 +91,9 @@ export default function StageLearning() {
   useEffect(() => {
     if (!token) return;
     setDashboard(undefined);
+    setAccess(undefined);
+    setMonthly(undefined);
+    setNewApprovalUrl(null);
     setAccepted(false);
     setPendingOrder(readOrder(accountKey));
     setShowPayment(false);
@@ -110,13 +131,47 @@ export default function StageLearning() {
     }
   }
 
-  const active = dashboard?.activePlan;
+  const active = !recurringStageUi || (access?.status === 'active' && !access.needsPayment) ? dashboard?.activePlan : null;
+  const requiresRenewal = recurringStageUi && access?.status === 'overdue';
+  const useMonthly = recurringStageUi && monthly?.enabled === true;
+  const approvalLink = useMonthly ? newApprovalUrl ?? safeSandboxSubscriptionLink(monthly?.subscription?.approvalUrl) : null;
+  const subscription = useMonthly ? monthly?.subscription : null;
+  const providerStatus = typeof subscription?.providerStatus === 'string' ? subscription.providerStatus.toUpperCase() : undefined;
+  const waitingForProvider = Boolean(newApprovalUrl || subscription?.checkoutPending ||
+    (providerStatus && ['APPROVAL_PENDING','APPROVED','ACTIVE'].includes(providerStatus)));
+  const singleChargeAllowed = !recurringStageUi || monthly?.enabled === false;
   const working = loading || Boolean(pending);
   const selection = dashboard?.plans.find(item => item.code === planCode);
-  const sandboxOrder = dashboard?.sandboxEnabled ? pendingOrder : null;
+  const sandboxOrder = singleChargeAllowed && dashboard?.sandboxEnabled ? pendingOrder : null;
   const interview = dashboard?.bookingKind === 'interview'
     ? dashboard.interview ?? dashboard.reservations[0] : null;
-  const step = !dashboard ? null : interview ? 'done' : active ? 'booking' : sandboxOrder || showPayment ? 'payment' : 'plan';
+  const step = !dashboard ? null : interview && (!recurringStageUi || active) ? 'done' : active ? 'booking' : sandboxOrder || showPayment || waitingForProvider ? 'payment' : 'plan';
+  const canJoinPortal = recurringStageUi && Boolean(active);
+
+  useEffect(() => {
+    if (!token || !useMonthly || !waitingForProvider || active) return;
+    // The checkout tab never confirms a payment itself. Refresh the verified
+    // status for a bounded period after returning from PayPal.
+    const accessToken = token;
+    let attempts = 0;
+    let running = false;
+    function check() {
+      if (document.visibilityState !== 'visible' || running || inFlight.current || attempts >= 6) return;
+      running = true;
+      attempts++;
+      void load(accessToken, true).finally(() => { running = false; });
+    }
+    const interval = window.setInterval(check, 12000);
+    window.addEventListener('focus', check);
+    return () => { clearInterval(interval); window.removeEventListener('focus', check); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, useMonthly, waitingForProvider, Boolean(active)]);
+
+  function refreshStatus() {
+    setError('');
+    setNotice('');
+    if (token) void load(token);
+  }
 
   return <main className="enp min-h-screen bg-[#f3f8f9] text-[#041f27]">
     <header className="enp-hero-bg relative overflow-hidden text-white">
@@ -140,9 +195,15 @@ export default function StageLearning() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-100 bg-white p-4 shadow-sm">
         <p role="status" className="text-sm text-slate-700">{pending || (loading ? 'Consultando el estado del plan…' : notice || 'Área del alumno')}</p>
         <button className={buttonStyle} type="button" disabled={working || !token}
-          onClick={() => { setError(''); if (token) void load(token); }}><RefreshCw size={15} aria-hidden="true" /> Actualizar</button>
+          onClick={refreshStatus}><RefreshCw size={15} aria-hidden="true" /> Actualizar</button>
       </div>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
+      {requiresRenewal && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Tu período anterior venció. Para volver al portal necesitamos confirmar el próximo pago.</p>}
+      {canJoinPortal && <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
+        <p className="font-semibold">Tenés acceso al portal.</p>
+        {subscription?.nextBillingAt && <p>Próximo cobro estimado en Sandbox: {formatDate(subscription.nextBillingAt)}</p>}
+        <Link to="/rooms" className="mt-2 inline-flex font-bold underline">Ir al portal del alumno</Link>
+      </div>}
       {step && <nav aria-label="Etapas de inscripción" className="rounded-2xl border border-cyan-100 bg-white p-3 shadow-sm sm:p-4">
         <ol className="grid grid-cols-3 gap-2 text-xs font-bold sm:text-sm">
           {([{ id: 'plan', label: 'Plan' }, { id: 'payment', label: 'Pago' }, { id: 'booking', label: 'Entrevista' }] as const).map(({ id, label }, index) => {
@@ -175,10 +236,10 @@ export default function StageLearning() {
                     onChange={() => { setPlanCode(plan.code); setAccepted(false); }} className="peer sr-only" />
                   <span className="block h-full rounded-2xl border border-slate-200 p-3.5 transition group-hover:border-teal-400 peer-checked:border-teal-700 peer-checked:bg-teal-50 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700 peer-disabled:opacity-60 sm:p-5">
                     <span className="flex min-h-5 items-center justify-between gap-1 text-xs font-semibold text-teal-800">
-                      {plan.days} días {planCode === plan.code && <CheckCircle2 size={17} aria-hidden="true" />}
+                      {useMonthly ? 'Por mes' : plan.days + ' días'} {planCode === plan.code && <CheckCircle2 size={17} aria-hidden="true" />}
                     </span>
                     <span className="mt-1 block text-lg font-bold sm:text-2xl">{plan.classes} clases</span>
-                    <strong className="mt-3 block text-sm text-teal-900">{plan.currency} {plan.amount}</strong>
+                    <strong className="mt-3 block text-sm text-teal-900">{plan.currency} {plan.amount}{useMonthly ? ' / mes' : ''}</strong>
                   </span>
                 </label>)}
               </div>
@@ -197,13 +258,13 @@ export default function StageLearning() {
             <div className={iconStyle}><CreditCard size={22} aria-hidden="true" /></div>
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-teal-800">02 · Pago</p>
-              <h2 className="text-2xl font-bold">{sandboxOrder ? 'Completá tu pago' : 'Revisá tu compra'}</h2>
+              <h2 className="text-2xl font-bold">{useMonthly ? (waitingForProvider ? 'Estado de tu suscripción' : 'Revisá tu suscripción mensual') : (sandboxOrder ? 'Completá tu pago' : 'Revisá tu compra')}</h2>
               <p className="mt-1 text-sm text-slate-600">La agenda de entrevistas se habilita cuando confirmemos el pago.</p>
             </div>
           </div>
-          {selection && (!sandboxOrder || showPayment) && <dl className="grid gap-3 rounded-2xl border border-teal-100 bg-teal-50 p-5 sm:grid-cols-2">
-            <div><dt className="text-sm text-teal-800">Plan seleccionado</dt><dd className="mt-1 text-xl font-bold">{selection.classes} clases · {selection.days} días</dd></div>
-            <div className="sm:text-right"><dt className="text-sm text-teal-800">Total en Sandbox</dt><dd className="mt-1 text-xl font-bold">{selection.currency} {selection.amount}</dd></div>
+          {selection && ((!sandboxOrder && !waitingForProvider) || showPayment) && <dl className="grid gap-3 rounded-2xl border border-teal-100 bg-teal-50 p-5 sm:grid-cols-2">
+            <div><dt className="text-sm text-teal-800">Plan seleccionado</dt><dd className="mt-1 text-xl font-bold">{selection.classes} clases · {useMonthly ? 'mensual' : selection.days + ' días'}</dd></div>
+            <div className="sm:text-right"><dt className="text-sm text-teal-800">{useMonthly ? 'Importe por mes en Sandbox' : 'Total en Sandbox'}</dt><dd className="mt-1 text-xl font-bold">{selection.currency} {selection.amount}</dd></div>
           </dl>}
           {sandboxOrder && <div className="space-y-3 rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-950 sm:p-5">
             <p>Aprobá el pago con un comprador ficticio en PayPal Sandbox. Volvé a esta pestaña y confirmalo para acreditar el plan.</p>
@@ -220,7 +281,37 @@ export default function StageLearning() {
                 })}>Confirmar pago</button>
             </div>
           </div>}
-          {!sandboxOrder && <>
+          {useMonthly && waitingForProvider && <div className="space-y-3 rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-950">
+            <p>{approvalLink ? 'Completá la aprobación con un comprador ficticio. Aprobar en PayPal no habilita el plan: falta confirmar el primer cobro.' : 'Todavía no hay un cobro confirmado para tu plan. Aprobación y pago no son lo mismo.'}</p>
+            <div className="flex flex-wrap gap-3">
+              {approvalLink && <a className={primaryStyle} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" href={approvalLink}>Abrir PayPal Sandbox <ArrowUpRight size={17} aria-hidden="true" /></a>}
+              <button type="button" className={buttonStyle} disabled={working} onClick={refreshStatus}>Consultar estado del pago</button>
+            </div>
+          </div>}
+          {useMonthly && !waitingForProvider && <>
+            <p className="rounded-xl bg-teal-50 p-4 text-sm text-teal-950">El período mensual empieza con el primer cobro confirmado. Los siguientes se renuevan en PayPal Sandbox. No se mueve dinero real.</p>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm font-medium">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-teal-700" checked={accepted} disabled={working}
+                onChange={event => setAccepted(event.target.checked)} />
+              Acepto la suscripción mensual recurrente del plan elegido en Sandbox.
+            </label>
+            <div className="flex flex-wrap justify-between gap-3 border-t border-slate-100 pt-4">
+              <button type="button" className={buttonStyle} disabled={working} onClick={() => {
+                setShowPayment(false); setAccepted(false); setError(''); setNotice('');
+              }}><ArrowLeft size={16} aria-hidden="true" /> Volver a los planes</button>
+              <button type="button" className={primaryStyle} disabled={working || !accepted || !selection}
+                onClick={() => void mutate('Preparando suscripción mensual…', async accessToken => {
+                  const result = await stageLearningRequest<{ subscriptionId: string; approvalUrl: string }>('/subscriptions', {
+                    token: accessToken, body: {planCode, acceptTerms:true},
+                  });
+                  const url = safeSandboxSubscriptionLink(result.approvalUrl);
+                  if (typeof result.subscriptionId !== 'string' || !/^I-[A-Z0-9]{1,64}$/i.test(result.subscriptionId) || !url) throw new Error('PayPal no devolvió un enlace válido de Sandbox.');
+                  setNewApprovalUrl(url);
+                  return 'Suscripción creada. Abrí PayPal Sandbox para continuar.';
+                }, false)}><CreditCard size={17} aria-hidden="true" /> Suscribirme con PayPal Sandbox</button>
+            </div>
+          </>}
+          {singleChargeAllowed && !sandboxOrder && <>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm font-medium leading-relaxed">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-teal-700" disabled={working} checked={accepted}
                 onChange={event => setAccepted(event.target.checked)} />

@@ -69,3 +69,33 @@ export function safeSandboxOrder(value: unknown): SandboxOrder | null {
     return null;
   }
 }
+
+export const recurringStageUi = import.meta.env.VITE_ENGLISH_STAGING === 'true' &&
+  import.meta.env.VITE_ENGLISH_RECURRING_STAGE === 'true';
+export const stageRenewalPath = '/plan-de-prueba';
+export type StageAccess = { status: 'active' | 'pending' | 'overdue' | null; needsPayment: boolean; renewalPath: string };
+export function isStageAccess(value: unknown): value is StageAccess {
+  if (!value || typeof value !== 'object') return false;
+  const a = value as Partial<StageAccess>;
+  return a.renewalPath === stageRenewalPath && typeof a.needsPayment === 'boolean' &&
+    (a.status === null || a.status === 'active' || a.status === 'pending' || a.status === 'overdue') &&
+    (a.status !== 'active' || a.needsPayment === false) &&
+    (!(a.status === 'pending' || a.status === 'overdue') || a.needsPayment === true);
+}
+export type StageSubscription = {
+  subscriptionId: string;
+  providerStatus: string;
+  nextBillingAt: string | null;
+  approvalUrl: string | null;
+  checkoutPending: boolean;
+};
+export type StageSubscriptionStatus = { enabled: boolean; subscription: StageSubscription | null };
+export function safeSandboxSubscriptionLink(value: unknown) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== 'https://www.sandbox.paypal.com' || url.username || url.password || url.hash ||
+      !['/webapps/billing/subscriptions', '/checkoutnow', '/webscr', '/cgi-bin/webscr'].includes(url.pathname)) return null;
+    return url.href;
+  } catch { return null; }
+}
