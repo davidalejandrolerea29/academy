@@ -7,6 +7,7 @@ import LibraryList from './LibraryList';
 import LibraryGrid from './LibraryGrid';
 import CreateModal from './CreateModal';
 import BrandLoader from '../UI/BrandLoader';
+import ListPagination, { useListPagination } from '../UI/ListPagination';
 import {
     Search,
     Grid,
@@ -73,6 +74,8 @@ const LibraryExplorer: React.FC = () => {
     const filteredItems = items.filter(item =>
         item.title.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    const pag = useListPagination(filteredItems, JSON.stringify([currentFolderId, searchQuery.toLowerCase()]));
 
     const handleCreateFolder = async (name: string) => {
         if (!currentUser?.token) return;
@@ -244,17 +247,18 @@ const LibraryExplorer: React.FC = () => {
                 <>
                     {viewMode === 'grid' ? (
                         <LibraryGrid
-                            items={filteredItems}
+                            items={pag.items}
                             onNavigate={handleNavigate}
                             onDelete={isTeacherOrAdmin ? handleDeleteItem : () => { }}
                         />
                     ) : (
                         <LibraryList
-                            items={filteredItems}
+                            items={pag.items}
                             onNavigate={handleNavigate}
                             onDelete={isTeacherOrAdmin ? handleDeleteItem : () => { }}
                         />
                     )}
+                    <ListPagination controls={pag.controls} label="elementos" />
                 </>
             )}
 
