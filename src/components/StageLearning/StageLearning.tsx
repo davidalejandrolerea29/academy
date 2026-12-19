@@ -276,22 +276,6 @@ export default function StageLearning() {
            : <p role="status" className={cardStyle}>No pudimos consultar la agenda de entrevistas. Volvé a actualizar.</p>}
         </>}
       </>}
-          </section>
-          <section aria-label="Mis reservas" className={cardStyle}>
-            <div className="flex items-start gap-3">
-              <div className={iconStyle}><CheckCircle2 size={22} aria-hidden="true" /></div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Tus horarios</p>
-                <h2 className="text-2xl font-bold">Mis reservas</h2>
-              </div>
-            </div>
-            {!dashboard.reservations.length ? <p className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600">Tus horarios confirmados van a aparecer acá.</p> :
-              <ul className="space-y-2">
-                {dashboard.reservations.map(reservation => <li key={reservation.id} className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-950">{formatDate(reservation.startsAt)}</li>)}
-              </ul>}
-          </section>
-        </div>}
-      </>}
     </div>
   </main>;
 }
