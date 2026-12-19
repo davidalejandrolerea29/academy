@@ -17,9 +17,16 @@ import {
 import { User, UserRole, UserFormData, Option } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import BrandLoader from '../UI/BrandLoader';
+import { adminRequest, stagePaymentLabels, type StageAdminUser, type StagePaymentStatus } from '../../services/stageAdmin';
 import { apiFetch as fetch } from '../../services/apiFetch';
 
 const API_URL = import.meta.env.VITE_API_URL;
+const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
+const paymentColors: Record<StagePaymentStatus,string> = {
+  active: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  pending: 'bg-amber-50 text-amber-900 ring-amber-200',
+  overdue: 'bg-rose-50 text-rose-800 ring-rose-200',
+};
 
 const UserRoleEnum = {
   Admin: 1,
@@ -305,9 +312,13 @@ const UserManagement: React.FC = () => {
   const { currentUser, loading: authLoading } = useAuth();
   const [showCredentialsModal, setShowCredentialsModal] = useState(false);
   const [createdCredentials, setCreatedCredentials] = useState<{ email: string; password: string } | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<(User | StageAdminUser)[]>([]);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [openingEdit, setOpeningEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState<StagePaymentStatus | 'all'>('all');
   const [roleFilter, setRoleFilter] = useState<string | 'all'>('all');
 
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -378,7 +389,17 @@ const UserManagement: React.FC = () => {
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
+      if (isStaging) {
+        if (!token) throw new Error('Volvé a iniciar sesión.');
+        const data = await adminRequest<{users: StageAdminUser[]}>(token, '/users');
+        if (!Array.isArray(data.users) || data.users.some(user => user.role?.description === 'Student' && (!user.paymentStatus || !Object.prototype.hasOwnProperty.call(stagePaymentLabels, user.paymentStatus)))) {
+          throw new Error('El servidor no devolvió el estado de pago de todos los alumnos.');
+        }
+        setUsers(data.users);
+        return;
+      }
       const response = await fetch(`${API_URL}/auth/users`, {
         method: 'GET',
         headers: {
@@ -390,24 +411,45 @@ const UserManagement: React.FC = () => {
       const data = await response.json();
       setUsers(data);
     } catch (error) {
-      console.error('Error fetching users:', error);
+      if (isStaging) { setUsers([]); setLoadError(error instanceof Error ? error.message : 'No pudimos cargar los usuarios.'); }
+      else console.error('Error fetching users:', error);
     } finally {
       setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    if (currentUser && !authLoading) {
+    if (currentUser && !authLoading && (!isStaging || currentUser.role?.description === 'Admin')) {
       fetchUsers();
-      fetchAvailableStudents();
-      fetchAvailableTeachers();
+      if (!isStaging) { fetchAvailableStudents(); fetchAvailableTeachers(); }
+    } else if (isStaging && !authLoading) {
+      setLoading(false);
     }
   }, [currentUser, authLoading, fetchUsers, fetchAvailableStudents, fetchAvailableTeachers]);
 
 
-  const handleEditClick = (user: User) => {
-    setEditingUser(user);
+  const handleEditClick = async (user: User | StageAdminUser) => {
     setEditError(null);
+    if (!isStaging) { setEditingUser(user as User); return; }
+    setActionError('');
+    setOpeningEdit(true);
+    try {
+      // The new roster is read-only and intentionally omits assignments. Keep
+      // using the legacy authorized metadata before enabling edits.
+      const response = await fetch(`${API_URL}/auth/users`, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error();
+      const existingUsers: User[] = await response.json();
+      const existing = Array.isArray(existingUsers) && existingUsers.find(row => row.id === user.id);
+      if (!existing?.role) throw new Error();
+      if (existing.role.description === 'Student' && !Array.isArray(existing.assigned_teacher_ids)) throw new Error();
+      if (existing.role.description === 'Teacher' && !Array.isArray(existing.assigned_student_ids)) throw new Error();
+      await Promise.all([fetchAvailableStudents(), fetchAvailableTeachers()]);
+      setEditingUser(existing);
+    } catch {
+      setActionError('No pudimos cargar los datos de edición. No se modificó ninguna asignación.');
+    } finally { setOpeningEdit(false); }
   };
 
   const handleSaveEdit = async (updatedData: UserFormData) => {
@@ -558,9 +600,11 @@ const UserManagement: React.FC = () => {
       user.email.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesRole =
-      roleFilter === 'all' || user.role.description === roleFilter;
+      roleFilter === 'all' || user.role?.description === roleFilter;
 
-    return matchesSearch && matchesRole;
+    const matchesPayment = !isStaging || paymentFilter === 'all' ||
+      (user.role?.description === 'Student' && 'paymentStatus' in user && user.paymentStatus === paymentFilter);
+    return matchesSearch && matchesRole && matchesPayment;
   });
 
 
@@ -586,7 +630,10 @@ const UserManagement: React.FC = () => {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-800">Gestión de Usuarios</h1>
         </div>
         <button
-          onClick={() => setShowCreateFormModal(true)}
+          onClick={() => {
+            if (isStaging) { void fetchAvailableStudents(); void fetchAvailableTeachers(); }
+            setShowCreateFormModal(true);
+          }}
           className="ui-interactive bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl shadow-sm hover:shadow-md flex items-center text-sm sm:text-base" // Responsive padding and text size
         >
           <UserPlus className="w-4 h-4 sm:w-5 sm:h-5 mr-1.5 sm:mr-2" />
@@ -599,6 +646,7 @@ const UserManagement: React.FC = () => {
         <div className="relative w-full sm:w-1/2"> 
           <input
             className="ui-interactive w-full border border-gray-200 bg-white px-8 sm:px-10 py-2 rounded-xl focus:border-orange-400 shadow-sm text-sm sm:text-base" // Responsive padding and text size
+            aria-label="Buscar por nombre o email"
             placeholder="Buscar por nombre o email"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -611,32 +659,48 @@ const UserManagement: React.FC = () => {
           )}
         </div>
         <select
+          aria-label="Filtrar por rol"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
           className="ui-interactive border border-gray-200 bg-white rounded-xl px-2 py-1.5 shadow-sm focus:border-orange-400 text-sm sm:text-base w-full sm:w-auto" // Responsive width, padding, text size
         >
-          <option value="all">Todos</option>
+          <option value="all">{isStaging ? 'Todos los roles' : 'Todos'}</option>
           <option value="Admin">Administrador</option>
           <option value="Teacher">Profesor</option>
           <option value="Student">Alumno</option>
         </select>
+        {isStaging && <select aria-label="Filtrar por estado de pago" value={paymentFilter}
+          onChange={e => setPaymentFilter(e.target.value as StagePaymentStatus | 'all')}
+          className="ui-interactive border border-gray-200 bg-white rounded-xl px-2 py-1.5 shadow-sm focus:border-orange-400 text-sm sm:text-base w-full sm:w-auto">
+          <option value="all">Todos los estados de pago</option>
+          {Object.entries(stagePaymentLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+        </select>}
       </div>
+      {isStaging && <div className="mb-3 text-sm text-slate-600">
+        <p>El estado de pago aplica a alumnos y refleja sus planes en este entorno. PayPal Sandbox no representa dinero real.</p>
+        {!loadError && <p aria-live="polite" className="mt-1 font-semibold">{filteredUsers.length} de {users.length} usuarios</p>}
+      </div>}
+      {isStaging && actionError && <p role="alert" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{actionError}</p>}
 
-      <div className="ui-surface overflow-x-auto rounded-2xl">
+      {isStaging && loadError ? <div role="alert" className="ui-surface rounded-2xl bg-amber-50 p-4 text-amber-950">
+        <p><strong>No pudimos cargar los usuarios y sus estados de pago.</strong> {loadError}</p>
+        <button type="button" className="ui-interactive mt-2 rounded-lg border border-amber-600 px-3 py-2" onClick={() => void fetchUsers()}>Reintentar</button>
+      </div> : <div className="ui-surface overflow-x-auto rounded-2xl">
         <table className="min-w-full bg-white">
           <thead className="bg-gray-50 hidden sm:table-header-group">
             <tr>
               <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 uppercase tracking-wider">Usuario</th>
               <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 uppercase tracking-wider">Email</th>
               <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 uppercase tracking-wider">Rol</th>
+              {isStaging && <th scope="col" className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 uppercase tracking-wider">Estado de pago</th>}
               <th className="text-center py-3 px-2 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 uppercase tracking-wider">Acciones</th>
             </tr>
           </thead>
           <tbody className="block sm:table-row-group">
             {filteredUsers.length === 0 ? (
               <tr className="block sm:table-row">
-                <td colSpan={4} className="ui-feedback text-center py-6 text-gray-500 block sm:table-cell">
-                  No se encontraron usuarios
+                <td colSpan={isStaging ? 5 : 4} className="ui-feedback text-center py-6 text-gray-500 block sm:table-cell">
+                  {isStaging && users.length ? 'No hay usuarios que coincidan con estos filtros.' : 'No se encontraron usuarios'}
                 </td>
               </tr>
             ) : (
@@ -654,10 +718,17 @@ const UserManagement: React.FC = () => {
                   <td data-label="Rol" className="block sm:table-cell py-2 px-3 sm:py-3 sm:px-4 text-sm sm:text-base border-b sm:border-0 relative before:content-[attr(data-label)] before:font-bold before:block before:mb-0.5 sm:before:hidden">
                       <span>{user.role ? getRoleLabel(user.role.description) : 'Sin rol'}</span>
                   </td>
+                  {isStaging && <td data-label="Estado de pago" className="block sm:table-cell py-2 px-3 sm:py-3 sm:px-4 text-sm border-b sm:border-0 before:content-[attr(data-label)] before:font-bold before:block before:mb-0.5 sm:before:hidden">
+                    {user.role?.description === 'Student' && 'paymentStatus' in user && user.paymentStatus
+                      ? <span className={'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ' + paymentColors[user.paymentStatus]}>{stagePaymentLabels[user.paymentStatus]}</span>
+                      : <span className="text-slate-600">No aplica</span>}
+                  </td>}
                   <td data-label="Acciones" className="block sm:table-cell py-2 px-3 sm:py-3 sm:px-4 text-center text-sm sm:text-base relative before:content-[attr(data-label)] before:font-bold before:block before:mb-0.5 sm:before:hidden">
                       <div className="flex space-x-1 sm:space-x-2 justify-center"> 
                         <button
-                          onClick={() => handleEditClick(user)}
+                          onClick={() => void handleEditClick(user)}
+                          disabled={isStaging && openingEdit}
+                          aria-label={`Editar a ${user.name}`}
                           className="ui-interactive text-orange-600 hover:text-orange-800 hover:bg-orange-100 rounded-lg p-1" // Añadido padding para touch target
                         >
                           <Edit className="w-5 h-5" /> 
@@ -675,7 +746,7 @@ const UserManagement: React.FC = () => {
             )}
           </tbody>
         </table>
-      </div>
+      </div>}
       {showCredentialsModal && createdCredentials && (
   <ModalWrapper
     title="Usuario Creado"

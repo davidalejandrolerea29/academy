@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Banknote, Clock, GraduationCap, Users, Video } from 'lucide-react';
-import { adminDate, Insights } from '../../../services/stageAdmin';
+import { AlertCircle, Banknote, CheckCircle2, Clock, GraduationCap, Users, Video } from 'lucide-react';
+import { adminDate, Insights, stagePaymentLabels } from '../../../services/stageAdmin';
 
 const n = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 function count(value: number | null | undefined) { return typeof value === 'number' && Number.isFinite(value) ? n.format(value) : 'Sin datos'; }
@@ -23,6 +23,15 @@ export function Finances({ data }: { data: Insights }) {
       <Stat icon={<Users size={20}/>} label="Alumnos que pagaron" value={count(f.monthlyPayers)} detail="Pagos reales confirmados." />
       <Stat icon={<Clock size={20}/>} label="Alumnos en mora" value={count(f.debtors)} detail="Sin vencimientos registrados no se puede calcular." />
     </div>
+    <section className="aa-card" aria-label="Estado de pago de alumnos">
+      <div className="aa-kicker">Foto actual · no es un total del mes</div><h2>Estado de pago de alumnos</h2>
+      <p>Usa los planes de este entorno, incluidos los activados con PayPal Sandbox. Estos estados no se cuentan como dinero ingresado ni como deuda real.</p>
+      {f.studentStatuses ? <div className="aa-stats">
+        <Stat icon={<CheckCircle2 size={20}/>} label={stagePaymentLabels.active} value={count(f.studentStatuses.active)}/>
+        <Stat icon={<Clock size={20}/>} label={stagePaymentLabels.pending} value={count(f.studentStatuses.pending)}/>
+        <Stat icon={<AlertCircle size={20}/>} label={stagePaymentLabels.overdue} value={count(f.studentStatuses.overdue)}/>
+      </div> : <Empty>Estados de pago no disponibles.</Empty>}
+    </section>
     <section className="aa-card">
       <div className="aa-kicker">Separado de los ingresos reales</div><h2>Movimientos PayPal Sandbox</h2>
       <p>Sirven para validar el flujo: no representan dinero ingresado ni se cuentan como pagos de alumnos.</p>

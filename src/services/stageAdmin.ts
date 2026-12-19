@@ -1,3 +1,5 @@
+import type { UserRole } from '../types';
+
 const API = '/api/v1/stage-admin';
 export async function adminRequest<T>(token: string, path: string, options: { signal?: AbortSignal; method?: string; body?: object } = {}): Promise<T> {
   const response = await fetch(API + path, {
@@ -13,11 +15,19 @@ export async function adminRequest<T>(token: string, path: string, options: { si
   if (response.status === 409 || response.status === 422) throw new Error(typeof data?.message === 'string' ? data.message.slice(0, 250) : 'Revisá los datos antes de continuar.');
   throw new Error('No pudimos cargar o guardar estos datos. Volvé a intentar.');
 }
+export const stagePaymentLabels = {
+  active: 'Activo',
+  pending: 'Pendiente de pago',
+  overdue: 'Moroso',
+} as const;
+export type StagePaymentStatus = keyof typeof stagePaymentLabels;
+export type StageAdminUser = {id: number; name: string; email: string; role_id: number; role: {description: UserRole} | null; paymentStatus: StagePaymentStatus | null};
 export type TeacherMetrics = { id: number; name: string; students: number | null; scheduledCalls: number | null; recordedCalls: number | null; recordedMinutes: number | null };
 export type Insights = {
   period: { month: string; timezone: string; daysInMonth: number };
   finances: {
     realRevenue: null | { amountCents: number; currency: string }; monthlyPayers: number | null; debtors: number | null;
+    studentStatuses?: Record<StagePaymentStatus, number>;
     sandbox: null | { currency: string; totalCents: number; captures: number; daily: { date: string; amountCents: number; captures: number }[] };
   };
   courses: Omit<TeacherMetrics, 'id' | 'name'> & { teachers: number | null; upcomingCalls: { id: number; title: string; teacherName: string | null; startsAt: string; endsAt: string | null }[] };
