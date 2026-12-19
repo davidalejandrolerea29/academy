@@ -31,6 +31,8 @@ export default function StageLearning() {
   const [accepted, setAccepted] = useState(false);
   const [planCode, setPlanCode] = useState('');
   const [day, setDay] = useState('');
+  const [showPayment, setShowPayment] = useState(false);
+  const [bookedSlot, setBookedSlot] = useState<Dashboard['slots'][number]['id']>();
   const [pendingOrder, setPendingOrder] = useState<SandboxOrder | null>(() => readOrder(accountKey));
   const [pending, setPending] = useState('');
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,10 @@ export default function StageLearning() {
         throw new Error('No pudimos leer los datos de tu plan.');
       }
       setDashboard(data);
+      if (data.activePlan) {
+        rememberOrder(null);
+        setAccepted(false);
+      }
       setPlanCode(previous => data.plans.some(item => item.code === previous) ? previous : data.plans[0]?.code ?? '');
       return true;
     } catch (e) {
@@ -69,6 +75,8 @@ export default function StageLearning() {
     setDashboard(undefined);
     setAccepted(false);
     setPendingOrder(readOrder(accountKey));
+    setShowPayment(false);
+    setBookedSlot(undefined);
     void load(token);
     return () => refresh.current?.abort();
   }, [token, accountKey]);
@@ -107,6 +115,8 @@ export default function StageLearning() {
   const selection = dashboard?.plans.find(item => item.code === planCode);
   const hasSlot = Boolean(active && active.remaining > 0);
   const sandboxOrder = dashboard?.sandboxEnabled ? pendingOrder : null;
+  const bookedReservation = dashboard?.reservations.find(reservation => reservation.slotId === bookedSlot);
+  const step = !dashboard ? null : active ? (bookedReservation ? 'done' : 'booking') : sandboxOrder || showPayment ? 'payment' : 'plan';
 
 
   const dayKey = (iso: string) => new Date(iso).toDateString();
@@ -141,21 +151,29 @@ export default function StageLearning() {
           onClick={() => { setError(''); if (token) void load(token); }}><RefreshCw size={15} aria-hidden="true" /> Actualizar</button>
       </div>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
+      {step && <nav aria-label="Etapas de inscripción" className="rounded-2xl border border-cyan-100 bg-white p-3 shadow-sm sm:p-4">
+        <ol className="grid grid-cols-3 gap-2 text-xs font-bold sm:text-sm">
+          {([{ id: 'plan', label: 'Plan' }, { id: 'payment', label: 'Pago' }, { id: 'booking', label: 'Reserva' }] as const).map(({ id, label }, index) => {
+            const current = id === step || (id === 'booking' && step === 'done');
+            const complete = step === 'done' || (id === 'plan' && step !== 'plan') || (id === 'payment' && step === 'booking');
+            return <li key={id} aria-current={current ? 'step' : undefined}
+              className={'flex min-w-0 items-center gap-1.5 rounded-xl px-2 py-2 sm:gap-2.5 sm:px-3 ' + (current ? 'bg-teal-900 text-white' : complete ? 'bg-teal-50 text-teal-900' : 'bg-slate-50 text-slate-600')}>
+              {complete && !current ? <CheckCircle2 size={16} aria-hidden="true" className="shrink-0" /> : <span aria-hidden="true">{index + 1}.</span>}
+              {label}
+            </li>;
+          })}
+        </ol>
+      </nav>}
       {dashboard && <>
-        <section aria-label="Tu plan" className={cardStyle}>
+        {step === 'plan' && <section aria-label="Elegí un plan" className={cardStyle}>
           <div className="flex items-start gap-3">
             <div className={iconStyle}><Layers3 size={22} aria-hidden="true" /></div>
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-teal-800">01 · Plan</p>
-              <h2 className="text-2xl font-bold">{active ? 'Tu plan está activo' : 'Elegí tu plan'}</h2>
-              <p className="mt-1 text-sm text-slate-600">{active ? 'Ya podés elegir un horario con tu saldo.' : 'Compará las opciones por cantidad de clases y precio.'}</p>
+              <h2 className="text-2xl font-bold">Elegí tu plan</h2>
+              <p className="mt-1 text-sm text-slate-600">Compará las opciones por cantidad de clases y precio.</p>
             </div>
           </div>
-          {active && <div className="grid gap-3 rounded-2xl bg-teal-50 p-5 sm:grid-cols-2">
-            <p className="text-sm font-medium text-teal-900"><strong className="mr-2 text-3xl">{active.remaining}</strong>{active.remaining === 1 ? 'clase disponible' : 'clases disponibles'}</p>
-            <p className="self-center text-sm text-teal-900 sm:text-right">Vence {formatDate(active.expiresAt)}</p>
-          </div>}
-          {!active && !sandboxOrder && <div className="space-y-5">
             <fieldset>
               <legend className="sr-only">Elegí un plan</legend>
               {!dashboard.plans.length && <p className="text-sm text-slate-600">No hay planes disponibles.</p>}
@@ -173,31 +191,28 @@ export default function StageLearning() {
                 </label>)}
               </div>
             </fieldset>
-            <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-4 sm:p-5">
-              <label className="flex cursor-pointer items-start gap-3 text-sm font-medium leading-relaxed">
-                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-teal-700" disabled={working} checked={accepted}
-                  onChange={event => setAccepted(event.target.checked)} />
-                Acepto que el plan y las reservas son ficticios y no otorgan clases reales.
-              </label>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {dashboard.sandboxEnabled && <button type="button" className={primaryStyle}
-                  disabled={working || !accepted || !selection} onClick={() => void mutate('Preparando orden Sandbox…', async accessToken => {
-                    const order = safeSandboxOrder(await stageLearningRequest('/paypal/orders', {
-                      token: accessToken, body: { planCode, acceptTerms: true },
-                    }));
-                    if (!order) throw new Error('PayPal no devolvió un enlace válido de Sandbox.');
-                    rememberOrder(order);
-                    return 'Orden creada. Abrí PayPal Sandbox y aprobala con un comprador ficticio.';
-                  }, false)}><CreditCard size={17} aria-hidden="true" /> Pagar con PayPal Sandbox</button>}
-                <button type="button" className={buttonStyle} disabled={working || !accepted || !selection} onClick={() =>
-                  void mutate('Activando el plan simulado…', async accessToken => {
-                    await stageLearningRequest('/demo-activate', { token: accessToken, body: { planCode, acceptTerms: true } });
-                    setAccepted(false);
-                    return 'Activaste el plan simulado. No se registró ningún pago.';
-                  })}>Activar demo sin pagar</button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+            <p className="text-sm text-slate-700">{selection ? 'Seleccionaste ' + selection.classes + ' clases · ' + selection.currency + ' ' + selection.amount : 'Seleccioná un plan para continuar.'}</p>
+            <button type="button" className={primaryStyle} disabled={working || !selection}
+              onClick={() => { setShowPayment(true); setError(''); setNotice(''); }}>
+              Continuar al pago <ArrowUpRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </section>}
+
+        {step === 'payment' && <section aria-label="Resumen y pago" className={cardStyle}>
+          <div className="flex items-start gap-3">
+            <div className={iconStyle}><CreditCard size={22} aria-hidden="true" /></div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-teal-800">02 · Pago</p>
+              <h2 className="text-2xl font-bold">{sandboxOrder ? 'Completá tu pago' : 'Revisá tu compra'}</h2>
+              <p className="mt-1 text-sm text-slate-600">El calendario se habilita cuando confirmemos el pago.</p>
             </div>
-          </div>}
+          </div>
+          {selection && (!sandboxOrder || showPayment) && <dl className="grid gap-3 rounded-2xl border border-teal-100 bg-teal-50 p-5 sm:grid-cols-2">
+            <div><dt className="text-sm text-teal-800">Plan seleccionado</dt><dd className="mt-1 text-xl font-bold">{selection.classes} clases · {selection.days} días</dd></div>
+            <div className="sm:text-right"><dt className="text-sm text-teal-800">Total en Sandbox</dt><dd className="mt-1 text-xl font-bold">{selection.currency} {selection.amount}</dd></div>
+          </dl>}
           {sandboxOrder && <div className="space-y-3 rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-950 sm:p-5">
             <p>Aprobá el pago con un comprador ficticio en PayPal Sandbox. Volvé a esta pestaña y confirmalo para acreditar el plan.</p>
             <div className="flex flex-wrap items-center gap-3">
@@ -209,29 +224,62 @@ export default function StageLearning() {
                     token: accessToken, post: true, body: {},
                   });
                   if (!result.ok) throw new Error('El pago todavía no se confirmó en Sandbox.');
-                  rememberOrder(null);
-                  setAccepted(false);
                   return 'El servidor confirmó el pago en Sandbox. No se cobró dinero real.';
                 })}>Confirmar pago</button>
             </div>
           </div>}
-        </section>
+          {!sandboxOrder && <>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm font-medium leading-relaxed">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-teal-700" disabled={working} checked={accepted}
+                onChange={event => setAccepted(event.target.checked)} />
+              Acepto que el plan y las reservas son ficticios y no otorgan clases reales.
+            </label>
+            {!dashboard.sandboxEnabled && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">PayPal Sandbox no está disponible en este momento.</p>}
+            <div className="flex flex-wrap justify-between gap-3 border-t border-slate-100 pt-4">
+              <button type="button" className={buttonStyle} disabled={working} onClick={() => {
+                setShowPayment(false); setAccepted(false); setError(''); setNotice('');
+              }}><ArrowLeft size={16} aria-hidden="true" /> Volver a los planes</button>
+                {dashboard.sandboxEnabled && <button type="button" className={primaryStyle}
+                  disabled={working || !accepted || !selection} onClick={() => void mutate('Preparando orden Sandbox…', async accessToken => {
+                    const order = safeSandboxOrder(await stageLearningRequest('/paypal/orders', {
+                      token: accessToken, body: { planCode, acceptTerms: true },
+                    }));
+                    if (!order) throw new Error('PayPal no devolvió un enlace válido de Sandbox.');
+                    rememberOrder(order);
+                    return 'Orden creada. Abrí PayPal Sandbox y aprobala con un comprador ficticio.';
+                  }, false)}><CreditCard size={17} aria-hidden="true" /> Pagar con PayPal Sandbox</button>}
+            </div>
+          </>}
+        </section>}
 
-        <div className="grid items-start gap-5 lg:grid-cols-3">
+        {step === 'done' && bookedReservation && active && <section aria-label="Reserva confirmada" className={cardStyle + ' text-center'}>
+          <div className={iconStyle + ' mx-auto h-14 w-14'}><CheckCircle2 size={30} aria-hidden="true" /></div>
+          <h2 className="text-3xl font-extrabold">Reserva confirmada</h2>
+          <p className="text-slate-700">{formatDate(bookedReservation.startsAt)} · Hora local</p>
+          <p className="rounded-2xl bg-teal-50 p-4 font-semibold text-teal-950">Saldo: {active.remaining} {active.remaining === 1 ? 'clase disponible' : 'clases disponibles'}</p>
+          <button type="button" className={primaryStyle} onClick={() => { setBookedSlot(undefined); setNotice(''); }}>
+            Volver a la agenda
+          </button>
+        </section>}
+        {step === 'booking' && active && <div className="grid min-w-0 items-start gap-5 lg:grid-cols-3">
           <section aria-label="Horarios disponibles" className={cardStyle + ' lg:col-span-2'}>
             <div className="flex items-start gap-3">
               <div className={iconStyle}><CalendarDays size={22} aria-hidden="true" /></div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">02 · Agenda</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">03 · Agenda</p>
                 <h2 className="text-2xl font-bold">Elegí un horario</h2>
                 <p className="mt-1 text-sm text-slate-600">Los horarios se muestran en la hora local de tu dispositivo.</p>
               </div>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-teal-50 p-4 text-sm text-teal-950">
+              <strong>{active.remaining} {active.remaining === 1 ? 'clase disponible' : 'clases disponibles'}</strong>
+              <span>Vence {formatDate(active.expiresAt)}</span>
+            </div>
             {!hasSlot && <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Activá un plan con saldo para reservar.</p>}
             {!days.length ? <p className="text-sm text-slate-600">No hay horarios disponibles.</p> : <>
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend className="mb-2 text-sm font-semibold">Elegí un día</legend>
-                <div className="flex gap-2 overflow-x-auto py-1 pl-0.5 pr-2">
+                <div className="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain py-1 pl-0.5 pr-2">
                   {days.map(key => {
                     const slot = dashboard.slots.find(item => dayKey(item.startsAt) === key);
                     if (!slot) return null;
@@ -255,6 +303,7 @@ export default function StageLearning() {
                     aria-label={slot.available ? 'Reservar ' + formatDate(slot.startsAt) : undefined}
                     onClick={() => void mutate('Guardando reserva…', async accessToken => {
                       await stageLearningRequest('/reservations', { token: accessToken, body: { slotId: slot.id } });
+                      setBookedSlot(slot.id);
                       return 'Reserva guardada.';
                     })}>{slot.available ? 'Reservar' : 'No disponible'}</button>
                 </li>)}
@@ -265,7 +314,7 @@ export default function StageLearning() {
             <div className="flex items-start gap-3">
               <div className={iconStyle}><CheckCircle2 size={22} aria-hidden="true" /></div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">03 · Confirmación</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Tus horarios</p>
                 <h2 className="text-2xl font-bold">Mis reservas</h2>
               </div>
             </div>
@@ -274,9 +323,8 @@ export default function StageLearning() {
                 {dashboard.reservations.map(reservation => <li key={reservation.id} className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-sm font-medium text-teal-950">{formatDate(reservation.startsAt)}</li>)}
               </ul>}
           </section>
-        </div>
+        </div>}
       </>}
     </div>
   </main>;
 }
-
