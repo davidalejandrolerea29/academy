@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Dashboard, safeSandboxOrder, SandboxOrder, StageLearningError, stageLearningRequest, recurringStageUi, safeSandboxSubscriptionLink, isStageAccess, type StageAccess, type StageSubscriptionStatus } from '../../services/stageLearning';
-import { Link } from 'react-router-dom';
 import InterviewCalendar, { interviewDate, interviewHours, interviewTimezone } from './InterviewCalendar';
 
 const buttonStyle = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-teal-700 px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50';
