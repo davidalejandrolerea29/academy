@@ -10,8 +10,18 @@ export type Dashboard = {
   slots: SampleSlot[];
   reservations: Reservation[];
   sandboxEnabled: boolean;
+  bookingKind?: 'interview';
+  hasAvailableInterviewSlots?: boolean;
+  interview?: Reservation | null;
 };
 export type SandboxOrder = { orderId: string; approvalUrl: string };
+
+export class StageLearningError extends Error {
+  constructor(message: string, public readonly status: number, public readonly code?: string) {
+    super(message);
+    this.name = 'StageLearningError';
+  }
+}
 
 export async function stageLearningRequest<T>(
   path: string,
@@ -39,9 +49,9 @@ export async function stageLearningRequest<T>(
   if (response.status === 401) throw new Error('Tu sesión venció. Volvé a iniciar sesión.');
   if (response.status === 429) throw new Error('Hiciste varias solicitudes. Esperá un momento y reintentá.');
   if (response.status < 500 && (detail || typeof data?.message === 'string')) {
-    throw new Error(detail || data.message.slice(0, 400));
+    throw new StageLearningError(detail || data.message.slice(0, 400), response.status, typeof data?.code === 'string' ? data.code : undefined);
   }
-  throw new Error('No pudimos completar la solicitud. Intentá de nuevo.');
+  throw new StageLearningError('No pudimos completar la solicitud. Intentá de nuevo.', response.status);
 }
 
 export function safeSandboxOrder(value: unknown): SandboxOrder | null {

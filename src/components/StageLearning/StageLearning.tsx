@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowUpRight, CalendarDays, CheckCircle2, Clock3, CreditCard, Layers3, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CheckCircle2, CreditCard, Layers3, RefreshCw, ShieldCheck } from 'lucide-react';
 import '../Landing/landing.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Dashboard, safeSandboxOrder, SandboxOrder, stageLearningRequest } from '../../services/stageLearning';
+import { Dashboard, safeSandboxOrder, SandboxOrder, StageLearningError, stageLearningRequest } from '../../services/stageLearning';
+import InterviewCalendar, { interviewDate, interviewHours, interviewTimezone } from './InterviewCalendar';
 
 const buttonStyle = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-teal-700 px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50';
 const primaryStyle = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-orange-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-700 disabled:cursor-not-allowed disabled:opacity-50';
@@ -30,9 +31,7 @@ export default function StageLearning() {
   const [dashboard, setDashboard] = useState<Dashboard>();
   const [accepted, setAccepted] = useState(false);
   const [planCode, setPlanCode] = useState('');
-  const [day, setDay] = useState('');
   const [showPayment, setShowPayment] = useState(false);
-  const [bookedSlot, setBookedSlot] = useState<Dashboard['slots'][number]['id']>();
   const [pendingOrder, setPendingOrder] = useState<SandboxOrder | null>(() => readOrder(accountKey));
   const [pending, setPending] = useState('');
   const [loading, setLoading] = useState(true);
@@ -49,7 +48,7 @@ export default function StageLearning() {
     refresh.current = controller;
     setLoading(true);
     try {
-      const data = await stageLearningRequest<Dashboard>('/dashboard', { token: accessToken, signal: controller.signal });
+      const data = await stageLearningRequest<Dashboard>('/dashboard?booking=interview', { token: accessToken, signal: controller.signal });
       if (controller.signal.aborted || session.current !== accessToken) return true;
       if (!Array.isArray(data.plans) || !Array.isArray(data.slots) || !Array.isArray(data.reservations)) {
         throw new Error('No pudimos leer los datos de tu plan.');
@@ -76,7 +75,6 @@ export default function StageLearning() {
     setAccepted(false);
     setPendingOrder(readOrder(accountKey));
     setShowPayment(false);
-    setBookedSlot(undefined);
     void load(token);
     return () => refresh.current?.abort();
   }, [token, accountKey]);
@@ -103,6 +101,7 @@ export default function StageLearning() {
     } catch (e) {
       if (session.current !== token) return;
       if (reload) await load(token);
+      if (session.current !== token) return;
       setError(e instanceof Error ? e.message : 'No pudimos completar la solicitud.');
     } finally {
       inFlight.current = false;
@@ -113,18 +112,10 @@ export default function StageLearning() {
   const active = dashboard?.activePlan;
   const working = loading || Boolean(pending);
   const selection = dashboard?.plans.find(item => item.code === planCode);
-  const hasSlot = Boolean(active && active.remaining > 0);
   const sandboxOrder = dashboard?.sandboxEnabled ? pendingOrder : null;
-  const bookedReservation = dashboard?.reservations.find(reservation => reservation.slotId === bookedSlot);
-  const step = !dashboard ? null : active ? (bookedReservation ? 'done' : 'booking') : sandboxOrder || showPayment ? 'payment' : 'plan';
-
-
-  const dayKey = (iso: string) => new Date(iso).toDateString();
-  const dayLabel = (iso: string) => new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso));
-  const timeLabel = (iso: string) => new Intl.DateTimeFormat('es-AR', { timeStyle: 'short' }).format(new Date(iso));
-  const days = Array.from(new Set(dashboard?.slots.map(slot => dayKey(slot.startsAt)) ?? []));
-  const selectedDay = days.includes(day) ? day : days[0];
-  const slotsForDay = dashboard?.slots.filter(slot => dayKey(slot.startsAt) === selectedDay) ?? [];
+  const interview = dashboard?.bookingKind === 'interview'
+    ? dashboard.interview ?? dashboard.reservations[0] : null;
+  const step = !dashboard ? null : interview ? 'done' : active ? 'booking' : sandboxOrder || showPayment ? 'payment' : 'plan';
 
   return <main className="enp min-h-screen bg-[#f3f8f9] text-[#041f27]">
     <header className="enp-hero-bg relative overflow-hidden text-white">
@@ -135,8 +126,8 @@ export default function StageLearning() {
         </Link>
         <div className="mt-8 max-w-2xl">
           <p className="font-semibold uppercase tracking-widest text-cyan-100">English New Path</p>
-          <h1 className="mt-3 text-4xl font-extrabold tracking-tight sm:text-6xl">Tu plan <span className="text-amber-300">y tus clases</span></h1>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-cyan-50">Elegí tu plan, confirmá el pago y reservá tus horarios desde el mismo lugar.</p>
+          <h1 className="mt-3 text-4xl font-extrabold tracking-tight sm:text-6xl">Tu primer paso <span className="text-amber-300">en English New Path</span></h1>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-cyan-50">Elegí tu plan, confirmá el pago y agendá tu entrevista inicial.</p>
           <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-cyan-50">
             <ShieldCheck size={17} aria-hidden="true" /> Sandbox · Sin cobros ni clases reales
           </p>
@@ -153,7 +144,7 @@ export default function StageLearning() {
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
       {step && <nav aria-label="Etapas de inscripción" className="rounded-2xl border border-cyan-100 bg-white p-3 shadow-sm sm:p-4">
         <ol className="grid grid-cols-3 gap-2 text-xs font-bold sm:text-sm">
-          {([{ id: 'plan', label: 'Plan' }, { id: 'payment', label: 'Pago' }, { id: 'booking', label: 'Reserva' }] as const).map(({ id, label }, index) => {
+          {([{ id: 'plan', label: 'Plan' }, { id: 'payment', label: 'Pago' }, { id: 'booking', label: 'Entrevista' }] as const).map(({ id, label }, index) => {
             const current = id === step || (id === 'booking' && step === 'done');
             const complete = step === 'done' || (id === 'plan' && step !== 'plan') || (id === 'payment' && step === 'booking');
             return <li key={id} aria-current={current ? 'step' : undefined}
@@ -206,7 +197,7 @@ export default function StageLearning() {
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-teal-800">02 · Pago</p>
               <h2 className="text-2xl font-bold">{sandboxOrder ? 'Completá tu pago' : 'Revisá tu compra'}</h2>
-              <p className="mt-1 text-sm text-slate-600">El calendario se habilita cuando confirmemos el pago.</p>
+              <p className="mt-1 text-sm text-slate-600">La agenda de entrevistas se habilita cuando confirmemos el pago.</p>
             </div>
           </div>
           {selection && (!sandboxOrder || showPayment) && <dl className="grid gap-3 rounded-2xl border border-teal-100 bg-teal-50 p-5 sm:grid-cols-2">
@@ -232,7 +223,7 @@ export default function StageLearning() {
             <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm font-medium leading-relaxed">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-teal-700" disabled={working} checked={accepted}
                 onChange={event => setAccepted(event.target.checked)} />
-              Acepto que el plan y las reservas son ficticios y no otorgan clases reales.
+              Acepto que el plan y la entrevista son ficticios y no otorgan clases reales.
             </label>
             {!dashboard.sandboxEnabled && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">PayPal Sandbox no está disponible en este momento.</p>}
             <div className="flex flex-wrap justify-between gap-3 border-t border-slate-100 pt-4">
@@ -252,63 +243,39 @@ export default function StageLearning() {
           </>}
         </section>}
 
-        {step === 'done' && bookedReservation && active && <section aria-label="Reserva confirmada" className={cardStyle + ' text-center'}>
+        {step === 'done' && interview && <section aria-label="Entrevista confirmada" className={cardStyle + ' text-center'}>
           <div className={iconStyle + ' mx-auto h-14 w-14'}><CheckCircle2 size={30} aria-hidden="true" /></div>
-          <h2 className="text-3xl font-extrabold">Reserva confirmada</h2>
-          <p className="text-slate-700">{formatDate(bookedReservation.startsAt)} · Hora local</p>
-          <p className="rounded-2xl bg-teal-50 p-4 font-semibold text-teal-950">Saldo: {active.remaining} {active.remaining === 1 ? 'clase disponible' : 'clases disponibles'}</p>
-          <button type="button" className={primaryStyle} onClick={() => { setBookedSlot(undefined); setNotice(''); }}>
-            Volver a la agenda
-          </button>
+          <h2 className="text-3xl font-extrabold">Entrevista confirmada</h2>
+          <p className="text-slate-700"><span className="capitalize">{interviewDate(interview.startsAt)}</span><br />{interviewHours(interview.startsAt, interview.endsAt)} · {interviewTimezone}</p>
+          <p className="rounded-2xl bg-teal-50 p-4 font-semibold text-teal-950">
+            La entrevista no descuenta clases.{active ? ' Saldo: ' + active.remaining + (active.remaining === 1 ? ' clase disponible.' : ' clases disponibles.') : ''}
+          </p>
+          <p className="text-sm text-slate-600">Durante la entrevista coordinamos por separado el inicio de tus clases.</p>
         </section>}
-        {step === 'booking' && active && <div className="grid min-w-0 items-start gap-5 lg:grid-cols-3">
-          <section aria-label="Horarios disponibles" className={cardStyle + ' lg:col-span-2'}>
-            <div className="flex items-start gap-3">
-              <div className={iconStyle}><CalendarDays size={22} aria-hidden="true" /></div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">03 · Agenda</p>
-                <h2 className="text-2xl font-bold">Elegí un horario</h2>
-                <p className="mt-1 text-sm text-slate-600">Los horarios se muestran en la hora local de tu dispositivo.</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-teal-50 p-4 text-sm text-teal-950">
-              <strong>{active.remaining} {active.remaining === 1 ? 'clase disponible' : 'clases disponibles'}</strong>
-              <span>Vence {formatDate(active.expiresAt)}</span>
-            </div>
-            {!hasSlot && <p className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">Activá un plan con saldo para reservar.</p>}
-            {!days.length ? <p className="text-sm text-slate-600">No hay horarios disponibles.</p> : <>
-              <fieldset className="min-w-0">
-                <legend className="mb-2 text-sm font-semibold">Elegí un día</legend>
-                <div className="flex w-full min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain py-1 pl-0.5 pr-2">
-                  {days.map(key => {
-                    const slot = dashboard.slots.find(item => dayKey(item.startsAt) === key);
-                    if (!slot) return null;
-                    const date = new Date(slot.startsAt);
-                    return <label key={key} className="group relative shrink-0">
-                      <input type="radio" name="class-day" checked={key === selectedDay} onChange={() => setDay(key)}
-                        aria-label={dayLabel(slot.startsAt)} className="peer sr-only" />
-                      <span aria-hidden="true" className="block min-w-[4.25rem] cursor-pointer rounded-xl border border-slate-200 px-3 py-2 text-center group-hover:border-teal-500 peer-checked:border-teal-700 peer-checked:bg-teal-50 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-700">
-                        <span className="block text-xs font-semibold text-teal-800">{new Intl.DateTimeFormat('es-AR', { weekday: 'short' }).format(date)}</span>
-                        <strong className="block text-lg">{date.getDate()}</strong>
-                        <span className="block text-[11px] text-slate-500">{new Intl.DateTimeFormat('es-AR', { month: 'short' }).format(date)}</span>
-                      </span>
-                    </label>;
-                  })}
-                </div>
-              </fieldset>
-              <ul className="grid gap-2 sm:grid-cols-2" aria-label="Horarios del día elegido">
-                {slotsForDay.map(slot => <li key={slot.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
-                  <span className="inline-flex items-center gap-2 font-semibold"><Clock3 size={16} className="text-teal-700" aria-hidden="true" /> {timeLabel(slot.startsAt)}</span>
-                  <button type="button" className={buttonStyle} disabled={!hasSlot || !slot.available || working}
-                    aria-label={slot.available ? 'Reservar ' + formatDate(slot.startsAt) : undefined}
-                    onClick={() => void mutate('Guardando reserva…', async accessToken => {
-                      await stageLearningRequest('/reservations', { token: accessToken, body: { slotId: slot.id } });
-                      setBookedSlot(slot.id);
-                      return 'Reserva guardada.';
-                    })}>{slot.available ? 'Reservar' : 'No disponible'}</button>
-                </li>)}
-              </ul>
-            </>}
+        {step === 'booking' && active && <>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-950">
+            <strong>Plan activo · {active.remaining} {active.remaining === 1 ? 'clase disponible' : 'clases disponibles'}</strong>
+            <span>Vence {formatDate(active.expiresAt)}</span>
+          </div>
+          {dashboard.bookingKind === 'interview' ? <InterviewCalendar slots={dashboard.slots} busy={working}
+            onConfirm={slot => void mutate('Confirmando entrevista…', async accessToken => {
+              try {
+                await stageLearningRequest('/reservations?booking=interview', { token: accessToken, body: { slotId: slot.id } });
+              } catch (failure) {
+                if (failure instanceof StageLearningError && failure.status === 409 && (!failure.code || ['slot_taken', 'slot_past'].includes(failure.code))) {
+                  setDashboard(previous => previous ? {
+                    ...previous,
+                    slots: previous.slots.map(item => item.id === slot.id ? { ...item, available: false } : item),
+                  } : previous);
+                  throw new Error('Ese horario ya no está disponible. Elegí otro horario actualizado.');
+                }
+                throw failure;
+              }
+              return 'Entrevista confirmada. Tu saldo no cambió.';
+            })} />
+           : <p role="status" className={cardStyle}>No pudimos consultar la agenda de entrevistas. Volvé a actualizar.</p>}
+        </>}
+      </>}
           </section>
           <section aria-label="Mis reservas" className={cardStyle}>
             <div className="flex items-start gap-3">
