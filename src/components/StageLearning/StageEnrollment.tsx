@@ -42,8 +42,8 @@ export default function StageEnrollment() {
     const password = String(data.get('password') ?? '');
     const password_confirmation = String(data.get('password_confirmation') ?? '');
     setError('');
-    if (!/^[^@\s]+@(?:example\.com|(?:[a-z0-9-]+\.)+test)$/i.test(email)) {
-      setError('Usá un correo ficticio, como alumno@example.com o alumno@english.test.');
+    if (!email || email.length > 190) {
+      setError('Ingresá un correo electrónico válido.');
       return;
     }
     if (!name || password.length < 8 || password !== password_confirmation) {
@@ -98,15 +98,15 @@ export default function StageEnrollment() {
           </header>
           <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-[#d3e3e5] bg-[#eaf7f5] px-3.5 py-3 text-sm leading-snug text-[#103b45]">
             <ShieldCheck size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-            <p><strong>Entorno Sandbox.</strong> Usá datos ficticios. Crear la cuenta no envía un correo.</p>
+            <p><strong>Entorno Sandbox.</strong> Usá un correo tuyo para recibir los comprobantes de PayPal Sandbox. No se hacen cobros reales.</p>
           </div>
           {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-900">{error}</p>}
           <form className="space-y-4" onSubmit={register}>
             <label className="block space-y-1.5 text-sm font-semibold text-slate-900">Nombre
               <input name="name" className={fieldClass} required maxLength={120} autoComplete="off" />
             </label>
-            <label className="block space-y-1.5 text-sm font-semibold text-slate-900">Correo ficticio
-              <input name="email" type="email" className={fieldClass} placeholder="alumno@example.com" required maxLength={254} autoComplete="username" />
+            <label className="block space-y-1.5 text-sm font-semibold text-slate-900">Correo electrónico
+              <input name="email" type="email" className={fieldClass} placeholder="tu@correo.com" required maxLength={190} autoComplete="username" />
             </label>
             <PasswordField name="password" label="Contraseña" />
             <PasswordField name="password_confirmation" label="Confirmación de contraseña" />
