@@ -27,6 +27,27 @@ interface ApiResult {
   message: string;
 }
 
+type FieldErrors = Record<string, string[]>;
+
+/** Errores de validación de Laravel (422): { error: { campo: [mensajes] } } (o { errors: ... }). */
+const extractFieldErrors = (data: unknown): FieldErrors | null => {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as Record<string, unknown>;
+  const bag = d.error && typeof d.error === 'object' ? d.error : d.errors && typeof d.errors === 'object' ? d.errors : null;
+  return bag ? (bag as FieldErrors) : null;
+};
+
+export class PublicApiError extends Error {
+  status: number;
+  fieldErrors: FieldErrors | null;
+  constructor(message: string, status: number, fieldErrors: FieldErrors | null) {
+    super(message);
+    this.name = 'PublicApiError';
+    this.status = status;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
 const extractError = (data: unknown, fallback: string): string => {
   if (data && typeof data === 'object') {
     const d = data as Record<string, unknown>;
@@ -47,7 +68,7 @@ const postJson = async (path: string, body: unknown, fallbackError: string): Pro
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(extractError(data, fallbackError));
+    throw new PublicApiError(extractError(data, fallbackError), response.status, extractFieldErrors(data));
   }
   return { message: (data && (data as ApiResult).message) || '' };
 };
@@ -63,8 +84,36 @@ export const getTrackingParams = (): Pick<InquiryPayload, 'utm_source' | 'utm_me
   };
 };
 
-export const submitInquiry = (payload: InquiryPayload) =>
-  postJson('/public/inquiries', payload, 'No pudimos enviar tu consulta. Intenta nuevamente.');
+/** true si el 422 es solo por validación de la zona horaria (sin errores en otros campos). */
+const isTimezoneOnlyValidationError = (err: unknown): boolean => {
+  if (!(err instanceof PublicApiError) || err.status !== 422) return false;
+  if (err.fieldErrors) {
+    const fields = Object.keys(err.fieldErrors);
+    return fields.length === 1 && fields[0] === 'timezone';
+  }
+  return /zona horaria|time ?zone/i.test(err.message);
+};
+
+export const submitInquiry = async (payload: InquiryPayload) => {
+  const fallback = 'No pudimos enviar tu consulta. Intenta nuevamente.';
+  const body: InquiryPayload = { ...payload };
+  const tz = typeof body.timezone === 'string' ? body.timezone.trim() : '';
+  if (tz) body.timezone = tz;
+  else delete body.timezone;
+
+  try {
+    return await postJson('/public/inquiries', body, fallback);
+  } catch (err) {
+    // Refuerzo: si el servidor rechaza la zona horaria (p. ej. alias como
+    // America/Cordoba), reintentar una única vez sin ese campo informativo.
+    if (body.timezone !== undefined && isTimezoneOnlyValidationError(err)) {
+      const withoutTZ: InquiryPayload = { ...body };
+      delete withoutTZ.timezone;
+      return await postJson('/public/inquiries', withoutTZ, fallback);
+    }
+    throw err;
+  }
+};
 
 export const requestPasswordReset = (email: string) =>
   postJson('/auth/forgot-password', { email }, 'No pudimos procesar la solicitud.');
