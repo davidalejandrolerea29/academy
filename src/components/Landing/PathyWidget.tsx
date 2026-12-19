@@ -3,6 +3,8 @@ import { MessageCircleQuestion, X } from 'lucide-react';
 import { PATHY_URL } from '../../content/landing';
 
 const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
+const stagePathyUrl = 'https://english-new-path-chatbot.vercel.app/';
+const assistantUrl = isStaging ? stagePathyUrl : PATHY_URL;
 
 /**
  * Widget flotante de Pathy (asistente virtual). El botón abre un panel con el
@@ -14,6 +16,7 @@ const PathyWidget: React.FC = () => {
   const [loaded, setLoaded] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
 
   const openPanel = () => {
     setLoaded(true);
@@ -33,8 +36,8 @@ const PathyWidget: React.FC = () => {
     };
     const onMessage = (e: MessageEvent) => {
       let origin = '';
-      try { origin = new URL(PATHY_URL, window.location.href).origin; } catch { origin = ''; }
-      if (!isStaging && e.origin === origin && e.data && e.data.type === 'pathy-escape') closePanel();
+      try { origin = new URL(assistantUrl, window.location.href).origin; } catch { origin = ''; }
+      if (e.source === frameRef.current?.contentWindow && e.origin === origin && e.data?.type === 'pathy-escape') closePanel();
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('message', onMessage);
@@ -95,17 +98,17 @@ const PathyWidget: React.FC = () => {
               </button>
             </div>
           </div>
-          {isStaging ? (
-            <div className="p-5 text-sm text-slate-700">
-              <p>Esta es la vista previa de Pathy. No está conectada al asistente público y no envía mensajes.</p>
-              <a href="#inscripcion" onClick={closePanel} className="mt-3 inline-block font-semibold text-orange-700">Ver formulario de consulta</a>
-            </div>
-          ) : <iframe
-            src={PATHY_URL}
+          {isStaging && <p className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+            Demo de Pathy. No ingreses datos personales ni de pago. Las tarifas que mencione son de ejemplo.
+          </p>}
+          <iframe
+            ref={frameRef}
+            src={assistantUrl}
             title="Pathy, asistente virtual de English New Path"
-            className="h-full w-full flex-1 border-0"
-            allow="clipboard-write"
-          />}
+            className="h-full min-h-0 w-full flex-1 border-0"
+            {...(isStaging ? { referrerPolicy: 'no-referrer' as const, sandbox: 'allow-scripts allow-same-origin allow-forms' } : { allow: 'clipboard-write' })}
+          />
+
         </div>
       )}
     </>
