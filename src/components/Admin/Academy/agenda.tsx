@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, GraduationCap, Video } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GraduationCap, Video } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { AcademyCalendar, AcademyEvent, adminDate, adminDay, adminRequest } from '../../../services/stageAdmin';
 import { Empty } from './insights';

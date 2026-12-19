@@ -6,7 +6,6 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout/Layout';
 import LoginPage from './components/Auth/LoginPage';
 import RoomManagementPage from './components/RoomManagement/RoomManagementPage';
-import VideoRoom from './components/VideoRoom/VideoRoom';
 import MessagingPage from './components/Messaging/MessagingPage';
 import UserManagement from './components/Admin/UserManagement';
 import RegisterPage from './components/Auth/RegisterPage';
