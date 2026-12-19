@@ -25,6 +25,7 @@ import logo from '../../assets/logo.png';
 // Importa tu servicio WebSocket
 import { createReverbWebSocketService, ReverbWebSocketService } from '../../services/ReverbWebSocketService';
 import { getImageUrl } from '../../utils/urlUtils';
+import { academySections } from '../Admin/Academy/AcademyAdmin';
 import { isDevPreview } from '../../config/devPreview';
 
 const Layout: React.FC = () => {
@@ -248,7 +249,7 @@ const Layout: React.FC = () => {
                 {import.meta.env.VITE_ENGLISH_STAGING === 'true' && currentUser.role?.description === 'Student' && (
                   <NavLink to="/plan-de-prueba" onClick={closeSidebar}
                     className="app-nav-link flex items-center px-4 text-sm font-medium text-orange-700 hover:bg-orange-50">
-                    Plan y reservas de prueba
+                    Plan y entrevista
                   </NavLink>
                 )}
 
@@ -280,6 +281,12 @@ const Layout: React.FC = () => {
                   Biblioteca
                 </NavLink>
 
+                {import.meta.env.VITE_ENGLISH_STAGING === 'true' && currentUser.role?.description === 'Admin' && academySections.map(section => (
+                  <NavLink key={section.path} to={section.path} end onClick={closeSidebar}
+                    className={({isActive}) => 'app-nav-link flex items-center px-4 text-sm font-medium ' + (isActive ? 'bg-blue-50 text-orange-700' : 'text-gray-700 hover:bg-gray-100')}>
+                    <section.icon className="w-5 h-5 mr-3" aria-hidden="true" />{section.label}
+                  </NavLink>
+                ))}
                 {currentUser.role_description === 'Admin' && (
                   <NavLink
                     to="/admin/users"

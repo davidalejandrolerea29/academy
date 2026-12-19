@@ -3,12 +3,16 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Lock, Mail, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import logo from '../../assets/logo.png';
+import { stageAdminDestination, stageStudentDestination } from '../../services/stageAdmin';
 import BrandLoader from '../UI/BrandLoader';
 
 const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
 const LoginPage: React.FC = () => {
   const location = useLocation();
   const stageLearning = isStaging && location.state?.stageLearning === true;
+  const adminReturn = isStaging ? stageAdminDestination(location.state?.adminReturn) : undefined;
+  const studentReturn = stageLearning && typeof location.state?.stageStudentReturn === 'string'
+    ? stageStudentDestination(location.state.stageStudentReturn.split('?')[1]) : '/plan-de-prueba';
   const stageEnrollmentEmail = stageLearning && typeof location.state?.stageEnrollmentEmail === 'string'
     ? location.state.stageEnrollmentEmail : '';
   const [email, setEmail] = useState(stageEnrollmentEmail);
@@ -37,10 +41,10 @@ const LoginPage: React.FC = () => {
     const role = currentUser.role.description;
     switch (role) {
       case 'Admin':
-        navigate('/admin');
+        navigate(isStaging ? adminReturn || '/admin/entrevistas' : '/admin', { replace: isStaging });
         break;
       case 'Student':
-        navigate(stageLearning ? '/plan-de-prueba' : '/rooms', { replace: stageLearning });
+        navigate(stageLearning ? studentReturn : '/rooms', { replace: stageLearning });
         break;
       case 'Teacher':
         navigate('/rooms');
@@ -48,7 +52,7 @@ const LoginPage: React.FC = () => {
       default:
         navigate('/');
     }
-  }, [currentUser, navigate, stageLearning]);
+  }, [currentUser, navigate, stageLearning, adminReturn, studentReturn]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

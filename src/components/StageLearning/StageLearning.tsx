@@ -250,6 +250,7 @@ export default function StageLearning() {
           <p className="rounded-2xl bg-teal-50 p-4 font-semibold text-teal-950">
             La entrevista no descuenta clases.{active ? ' Saldo: ' + active.remaining + (active.remaining === 1 ? ' clase disponible.' : ' clases disponibles.') : ''}
           </p>
+          {interview.videoStatus === 'unavailable' && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">La entrevista está agendada. El enlace de videollamada todavía no está disponible.</p>}
           <p className="text-sm text-slate-600">Durante la entrevista coordinamos por separado el inicio de tus clases.</p>
         </section>}
         {step === 'booking' && active && <>

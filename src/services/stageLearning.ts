@@ -3,7 +3,7 @@ const API_ROOT = '/api/v1/stage-learning';
 export type SamplePlan = { code: string; classes: number; days: number; amount: number | string; currency: string };
 export type ActivePlan = { code: string; remaining: number; expiresAt: string };
 export type SampleSlot = { id: number | string; startsAt: string; endsAt: string; available: boolean };
-export type Reservation = { id: number | string; slotId: number | string; startsAt: string; endsAt: string };
+export type Reservation = { id: number | string; slotId: number | string; startsAt: string; endsAt: string; joinPath?: string | null; videoStatus?: 'unavailable' };
 export type Dashboard = {
   plans: SamplePlan[];
   activePlan: ActivePlan | null;
