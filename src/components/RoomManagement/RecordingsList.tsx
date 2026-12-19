@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Play, Calendar, Clock, Video, AlertCircle, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import BrandLoader from '../UI/BrandLoader';
+import ListPagination, { useListPagination } from '../UI/ListPagination';
 import { apiFetch as fetch } from '../../services/apiFetch';
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -50,6 +51,8 @@ const RecordingsList: React.FC<RecordingsListProps> = () => {
         };
         fetchData();
     }, [currentUser?.token]);
+
+    const pag = useListPagination(recordings, String(currentUser?.id ?? ''));
 
     const fmtDuration = (s: number | null) => {
         if (!s) return '—';
@@ -130,7 +133,7 @@ const RecordingsList: React.FC<RecordingsListProps> = () => {
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
-                            {recordings.map((rec) => (
+                            {pag.items.map((rec) => (
                                 <tr key={rec.id} className="ui-soft-row hover:bg-orange-50/40 transition-colors duration-200 motion-reduce:transition-none">
                                     <td className="px-6 py-4">
                                         <div className="text-sm font-medium text-gray-900">{rec.room_name || `Sala ${rec.room_id}`}</div>
@@ -186,6 +189,8 @@ const RecordingsList: React.FC<RecordingsListProps> = () => {
                     </table>
                 </div>
             )}
+
+            {!loading && <ListPagination controls={pag.controls} label="grabaciones" />}
 
             {videoUrl && (
                 <div className="ui-feedback fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-90 backdrop-blur-sm p-4">

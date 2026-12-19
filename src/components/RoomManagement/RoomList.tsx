@@ -4,6 +4,7 @@ import { useCall } from '../../contexts/CallContext';
 import { Room, RoomStatus } from '../../types';
 import { useRoomStatus } from '../../hooks/useRoomStatus';
 import BrandLoader from '../UI/BrandLoader';
+import ListPagination, { useListPagination } from '../UI/ListPagination';
 import { apiFetch as fetch } from '../../services/apiFetch';
 import { isDevPreview } from '../../config/devPreview';
 import {
@@ -206,6 +207,8 @@ const RoomList: React.FC = () => {
     return true;
   });
 
+  const pag = useListPagination(filteredRooms, filter);
+
   const openMessageModal = (room: RoomFrontend) => {
     setCurrentRoomMessages(room.messages || []);
     setCurrentRoomName(room.name);
@@ -284,7 +287,7 @@ const RoomList: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {filteredRooms.map((room) => {
+          {pag.items.map((room) => {
             // Get backend status for this room
             const backendStatus = statusData?.rooms.find(r => r.id === room.id);
             const status = getRoomStatus(room, backendStatus);
@@ -427,6 +430,8 @@ const RoomList: React.FC = () => {
           })}
         </div>
       )}
+
+      <ListPagination controls={pag.controls} label="salas" />
 
       {/* Modal para mostrar mensajes (sin cambios) */}
       {isMessageModalOpen && (
