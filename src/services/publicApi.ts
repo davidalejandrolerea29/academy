@@ -33,8 +33,11 @@ type FieldErrors = Record<string, string[]>;
 const extractFieldErrors = (data: unknown): FieldErrors | null => {
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
-  const bag = d.error && typeof d.error === 'object' ? d.error : d.errors && typeof d.errors === 'object' ? d.errors : null;
-  return bag ? (bag as FieldErrors) : null;
+  // Laravel installations may report either key. If both exist, neither
+  // should mask validation failures on other fields.
+  const bags = [d.error, d.errors].filter((bag): bag is FieldErrors =>
+    !!bag && typeof bag === 'object' && !Array.isArray(bag));
+  return bags.length ? Object.assign({}, ...bags) : null;
 };
 
 export class PublicApiError extends Error {
@@ -86,12 +89,11 @@ export const getTrackingParams = (): Pick<InquiryPayload, 'utm_source' | 'utm_me
 
 /** true si el 422 es solo por validación de la zona horaria (sin errores en otros campos). */
 const isTimezoneOnlyValidationError = (err: unknown): boolean => {
-  if (!(err instanceof PublicApiError) || err.status !== 422) return false;
-  if (err.fieldErrors) {
-    const fields = Object.keys(err.fieldErrors);
-    return fields.length === 1 && fields[0] === 'timezone';
-  }
-  return /zona horaria|time ?zone/i.test(err.message);
+  if (!(err instanceof PublicApiError) || err.status !== 422 || !err.fieldErrors) return false;
+  const fields = Object.keys(err.fieldErrors);
+  const errors = err.fieldErrors.timezone;
+  return fields.length === 1 && fields[0] === 'timezone' && Array.isArray(errors) &&
+    errors.some(message => typeof message === 'string' && message.trim().length > 0);
 };
 
 export const submitInquiry = async (payload: InquiryPayload) => {
