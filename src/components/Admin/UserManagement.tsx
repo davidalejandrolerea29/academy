@@ -7,9 +7,6 @@ import {
   Search,
   FilterX,
   UserPlus,
-  Lock,
-  Mail,
-  User as UserIcon,
   GraduationCap,
   Briefcase,
   X,
@@ -66,7 +63,7 @@ const ModalWrapper: React.FC<ModalWrapperProps> = ({ children, onClose, title })
 
 // --- Componente de Formulario de Usuario (para Crear y Editar) ---
 interface UserFormModalProps {
-  initialUserData: UserFormData & { assigned_student_ids?: number[], assigned_teacher_ids?: number[] };
+  initialUserData: UserFormData & { role?: UserRole };
   isEditMode: boolean;
   onSave: (data: UserFormData) => void;
   onCancel: () => void;
@@ -441,7 +438,7 @@ const UserManagement: React.FC = () => {
       });
       if (!response.ok) throw new Error();
       const existingUsers: User[] = await response.json();
-      const existing = Array.isArray(existingUsers) && existingUsers.find(row => row.id === user.id);
+      const existing = Array.isArray(existingUsers) ? existingUsers.find(row => row.id === user.id) : undefined;
       if (!existing?.role) throw new Error();
       if (existing.role.description === 'Student' && !Array.isArray(existing.assigned_teacher_ids)) throw new Error();
       if (existing.role.description === 'Teacher' && !Array.isArray(existing.assigned_student_ids)) throw new Error();
