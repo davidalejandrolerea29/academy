@@ -69,7 +69,7 @@ export default function Agenda({ mode, token }: { mode: 'agenda' | 'interviews';
     <p>{mode === 'interviews' ? 'Reservas iniciales después de activar un plan. No descuentan clases.' : 'Por separado: entrevistas, clases agendadas y horarios ya transcurridos (no confirman asistencia).'} Horarios de Argentina (UTC−3).</p>
     <div className="aa-compact">
       {mode === 'agenda' && <label>Tipo de evento<select value={kind} onChange={e => setKind(e.target.value as typeof kind)}>
-        <option value="">Todos</option><option value="interview">Entrevistas</option><option value="teacher_call">Clases</option><option value="completed">Clases con horario transcurrido</option>
+        <option value="">Todos</option><option value="interview">Entrevistas</option><option value="teacher_call">Clases</option><option value="elapsed">Clases con horario transcurrido</option>
       </select></label>}
       <button type="button" onClick={() => setReload(reload + 1)} className="aa-outline">Actualizar</button>
     </div>
