@@ -14,6 +14,9 @@ export const buildWhatsAppUrl = (text: string) =>
 export const PATHY_URL: string =
   (import.meta.env.VITE_PATHY_URL as string | undefined) || 'https://english-new-path-chatbot.vercel.app';
 
+/** Evento que dispara «Consultar» en las tarjetas de programas para preseleccionar el programa en el formulario. */
+export const ENP_SELECT_PROGRAM_EVENT = 'enp:select-program';
+
 export const landingContent = {
   brand: 'English New Path',
   tagline: 'Academia de Inglés online',
