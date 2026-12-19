@@ -53,8 +53,14 @@ const adminDestinations = new Set(['/admin/entrevistas', '/admin/calendario', '/
 export function stageAdminDestination(input: unknown): string | undefined {
   return typeof input === 'string' && adminDestinations.has(input) ? input : undefined;
 }
-export function stageStudentDestination(input: unknown): string {
-  const query = typeof input === 'string' ? new URLSearchParams(input) : null;
-  const interview = query?.get('entrevista');
-  return '/plan-de-prueba' + (interview && /^[1-9][0-9]{0,17}$/.test(interview) ? '?entrevista=' + interview : '');
+export function stageInterviewDestination(id: unknown): string | undefined {
+  return typeof id === 'string' && /^[1-9][0-9]{0,17}$/.test(id) ? '/entrevista/' + id : undefined;
+}
+export function stageStudentDestination(search: unknown, pathname: unknown = '/plan-de-prueba'): string | undefined {
+  if (typeof pathname !== 'string') return undefined;
+  const canonical = /^\/entrevista\/([1-9][0-9]{0,17})$/.exec(pathname);
+  if (canonical) return stageInterviewDestination(canonical[1]);
+  if (pathname !== '/plan-de-prueba') return undefined;
+  const query = typeof search === 'string' ? new URLSearchParams(search) : null;
+  return stageInterviewDestination(query?.get('entrevista')) ?? '/plan-de-prueba';
 }

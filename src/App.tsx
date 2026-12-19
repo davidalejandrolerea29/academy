@@ -21,6 +21,7 @@ import ResetPasswordPage from './components/Auth/ResetPasswordPage';
 import StageCheckout from './components/Checkout/StageCheckout';
 import StageEnrollment from './components/StageLearning/StageEnrollment';
 import StageLearning from './components/StageLearning/StageLearning';
+import InterviewClassroom from './components/StageLearning/InterviewClassroom';
 import { stageAdminDestination, stageStudentDestination } from './services/stageAdmin';
 import AcademyAdmin, { academySections } from './components/Admin/Academy/AcademyAdmin';
 const isStaging = import.meta.env.VITE_ENGLISH_STAGING === 'true';
@@ -42,7 +43,7 @@ const ProtectedRoute: React.FC<{
 
   if (!currentUser) {
     const adminReturn = isStaging ? stageAdminDestination(location.pathname) : undefined;
-    const studentReturn = isStaging && location.pathname === '/plan-de-prueba' ? stageStudentDestination(location.search) : undefined;
+    const studentReturn = isStaging ? stageStudentDestination(location.search, location.pathname) : undefined;
     return <Navigate to="/login" replace state={adminReturn ? { adminReturn } : studentReturn ? { stageLearning: true, stageStudentReturn: studentReturn } : undefined} />;
   }
 
@@ -57,6 +58,14 @@ const ProtectedRoute: React.FC<{
 
   return <>{children}</>;
 };
+
+function StudentPlans() {
+  const { search } = useLocation();
+  const destination = stageStudentDestination(search);
+  return destination && destination !== '/plan-de-prueba'
+    ? <Navigate to={destination} replace />
+    : <ProtectedRoute allowedRoles={['Student']}><StageLearning /></ProtectedRoute>;
+}
 
 // Main App component
 function App() {
@@ -73,7 +82,7 @@ function App() {
               <Route path="/" element={<RootRoute />} />
               <Route path="/presentacion" element={<LandingPage />} />
               <Route path="/registro-prueba" element={<StageEnrollment />} />
-              <Route path="/plan-de-prueba" element={<ProtectedRoute allowedRoles={['Student']}><StageLearning /></ProtectedRoute>} />
+              <Route path="/plan-de-prueba" element={<StudentPlans />} />
               <Route path="/recuperar-password" element={<ForgotPasswordPage />} />
               <Route path="/restablecer-password" element={<ResetPasswordPage />} />
             </>}
@@ -111,6 +120,7 @@ function App() {
                 element={<LibraryExplorer />}
               />
 
+              {isStaging && <Route path="entrevista/:id" element={<ProtectedRoute allowedRoles={['Student']}><InterviewClassroom /></ProtectedRoute>} />}
               {isStaging && academySections.map(section => (
                 <Route key={section.path} path={section.path.slice(1)} element={<ProtectedRoute allowedRoles={['Admin']}><AcademyAdmin /></ProtectedRoute>} />
               ))}

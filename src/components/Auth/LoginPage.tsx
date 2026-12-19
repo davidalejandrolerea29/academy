@@ -12,7 +12,7 @@ const LoginPage: React.FC = () => {
   const stageLearning = isStaging && location.state?.stageLearning === true;
   const adminReturn = isStaging ? stageAdminDestination(location.state?.adminReturn) : undefined;
   const studentReturn = stageLearning && typeof location.state?.stageStudentReturn === 'string'
-    ? stageStudentDestination(location.state.stageStudentReturn.split('?')[1]) : '/plan-de-prueba';
+    ? (stageStudentDestination(undefined, location.state.stageStudentReturn) ?? '/plan-de-prueba') : '/plan-de-prueba';
   const stageEnrollmentEmail = stageLearning && typeof location.state?.stageEnrollmentEmail === 'string'
     ? location.state.stageEnrollmentEmail : '';
   const [email, setEmail] = useState(stageEnrollmentEmail);
@@ -81,7 +81,7 @@ const LoginPage: React.FC = () => {
           </div>
           <h2 className="mt-6 text-3xl font-extrabold text-gray-900">Iniciar sesión</h2>
           <p className="mt-2 text-sm text-gray-600">
-            English New Path Academia de Inglés online
+            {stageLearning && studentReturn.startsWith('/entrevista/') ? 'Iniciá sesión para entrar al aula de tu entrevista.' : 'English New Path Academia de Inglés online'}
           </p>
         </div>
 
