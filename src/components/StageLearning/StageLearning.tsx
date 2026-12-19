@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Dashboard, safeSandboxOrder, SandboxOrder, StageLearningError, stageLearningRequest } from '../../services/stageLearning';
+import InterviewVideo from './InterviewVideo';
 import InterviewCalendar, { interviewDate, interviewHours, interviewTimezone } from './InterviewCalendar';
 
 const buttonStyle = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-teal-700 px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50';
@@ -250,7 +251,7 @@ export default function StageLearning() {
           <p className="rounded-2xl bg-teal-50 p-4 font-semibold text-teal-950">
             La entrevista no descuenta clases.{active ? ' Saldo: ' + active.remaining + (active.remaining === 1 ? ' clase disponible.' : ' clases disponibles.') : ''}
           </p>
-          {interview.videoStatus === 'unavailable' && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">La entrevista está agendada. El enlace de videollamada todavía no está disponible.</p>}
+          {token && <InterviewVideo key={String(interview.id)} id={interview.id} token={token} />}
           <p className="text-sm text-slate-600">Durante la entrevista coordinamos por separado el inicio de tus clases.</p>
         </section>}
         {step === 'booking' && active && <>
