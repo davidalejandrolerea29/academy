@@ -287,7 +287,7 @@ const InquiryForm: React.FC = () => {
         </div>
 
         {type === 'inscripcion' && (
-          <fieldset className="rounded-xl border border-gray-200 bg-gray-50/60 p-3 sm:col-span-2 sm:p-4">
+          <fieldset className="min-w-0 rounded-xl border border-gray-200 bg-gray-50/60 p-3 sm:col-span-2 sm:p-4">
             <legend className="px-1 text-sm font-medium text-gray-700">Días y horarios preferidos</legend>
             <p className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-600">
               <Globe className="h-3.5 w-3.5 text-cyan-700" aria-hidden="true" />
@@ -346,7 +346,7 @@ const InquiryForm: React.FC = () => {
               </p>
             )}
             <p className="mt-2 text-xs text-gray-500">
-              Son preferencias orientativas para tu solicitud, no una reserva confirmada. La reserva de clases se hace después de activar el plan.
+              Son preferencias para tu solicitud, no una reserva confirmada. Después de activar un plan podés agendar tu entrevista inicial.
             </p>
           </fieldset>
         )}
