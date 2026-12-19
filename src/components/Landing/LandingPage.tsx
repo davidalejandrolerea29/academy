@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import logo from '../../assets/logo.png';
 import mascota from '../../assets/mascota-aguila.webp';
-import { buildWhatsAppUrl, landingContent as c, WHATSAPP_NUMBER } from '../../content/landing';
+import { buildWhatsAppUrl, ENP_SELECT_PROGRAM_EVENT, landingContent as c, WHATSAPP_NUMBER } from '../../content/landing';
 import { useDocumentMeta } from '../../hooks/useDocumentMeta';
 import Differentiators from './Differentiators';
 import InquiryForm from './InquiryForm';
@@ -251,7 +251,11 @@ const LandingPage: React.FC = () => {
                       <li key={d} className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-orange-500" />{d}</li>
                     ))}
                   </ul>
-                  <a href="#inscripcion" className="relative mt-5 inline-flex items-center gap-1 text-sm font-semibold text-orange-600">
+                  <a
+                    href="#inscripcion"
+                    onClick={() => window.dispatchEvent(new CustomEvent(ENP_SELECT_PROGRAM_EVENT, { detail: p.title }))}
+                    className="relative mt-5 inline-flex items-center gap-1 text-sm font-semibold text-orange-600"
+                  >
                     Consultar <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </a>
                 </article>
