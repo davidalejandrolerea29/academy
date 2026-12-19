@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, GraduationCap, Video } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { AcademyCalendar, AcademyEvent, adminDate, adminDay, adminRequest } from '../../../services/stageAdmin';
 import InterviewVideo, { interviewVideoEnabled } from '../../StageLearning/InterviewVideo';
+import ListPagination, { useListPagination } from '../../UI/ListPagination';
 import { Empty } from './insights';
 
 const monthFmt = new Intl.DateTimeFormat('es-AR', {month:'long', year:'numeric', timeZone:'UTC'});
@@ -62,7 +63,20 @@ export default function Agenda({ mode, token }: { mode: 'agenda' | 'interviews';
   }, [data, kind, mode, start, end]);
 
   const title = mode === 'interviews' ? 'Agenda de entrevistas' : 'Calendario académico';
-  const visible = day ? [...groups].filter(([d]) => d === day) : [...groups];
+  const matching = (day ? [...groups].filter(([d]) => d === day) : [...groups])
+    .flatMap(([date, events]) => events.map(event => ({ date, event })));
+  const paged = useListPagination(matching, JSON.stringify([mode, start, day, kind]));
+  const visible = new Map<string, AcademyEvent[]>();
+  for (const { date, event } of paged.items) {
+    const events = visible.get(date) ?? [];
+    events.push(event);
+    visible.set(date, events);
+  }
+  const controls = {
+    ...paged.controls,
+    setPage: (page: number) => { setVideoId(undefined); paged.controls.setPage(page); },
+    setSize: (size: typeof paged.controls.size) => { setVideoId(undefined); paged.controls.setSize(size); },
+  };
   function move(offset: number) { setVideoId(undefined); setDay(null); setMonth(addMonth(month, offset)); }
 
   return <section className="aa-card" aria-busy={!data && !error}>
@@ -94,7 +108,7 @@ export default function Agenda({ mode, token }: { mode: 'agenda' | 'interviews';
         <div className="aa-list-heading"><h3>{day ? dayFmt.format(new Date(day + 'T00:00:00Z')) : 'Todos los eventos del mes'}</h3>
           {day && <button type="button" onClick={() => { setVideoId(undefined); setDay(null); }} className="aa-outline">Ver todo el mes</button>}</div>
         {error ? <p className="aa-failure" role="alert">{error}</p> : !data ? <p role="status">Cargando agenda…</p> :
-          visible.length ? visible.map(([date, events]) => <section key={date}><h4>{dayFmt.format(new Date(date + 'T00:00:00Z'))}</h4>
+          visible.size ? <>{[...visible].map(([date, events]) => <section key={date}><h4>{dayFmt.format(new Date(date + 'T00:00:00Z'))}</h4>
             <ul className="aa-event-list">{events.map(event => <li key={event.id} data-kind={event.type}>
               {event.type === 'interview' ? <GraduationCap size={19}/> : <Video size={19}/>}
               <div><strong>{eventLabel(event)}</strong><small>{event.student?.name || (event.type === 'interview' ? 'Alumno sin nombre' : '')}{event.teacher?.name ? (event.student ? ' · ' : '') + event.teacher.name : (event.type === 'teacher_call' ? 'Sin profesor asignado' : '')}</small>
@@ -107,7 +121,7 @@ export default function Agenda({ mode, token }: { mode: 'agenda' | 'interviews';
               <time dateTime={event.startsAt}>{adminDate(event.startsAt, 'time')}{event.endsAt ? '–' + adminDate(event.endsAt, 'time') : ''}</time>
               {videoId === event.id && event.type === 'interview' && <div className="col-span-3"><InterviewVideo id={event.id.slice(10)} token={token}/></div>}
             </li>)}</ul>
-          </section>) : <Empty>{day ? 'No hay eventos para este día y filtro.' : 'No hay eventos para este mes y filtro.'}</Empty>}
+          </section>)}<ListPagination controls={controls} label={mode === 'interviews' ? 'entrevistas' : 'eventos'} /></> : <Empty>{day ? 'No hay eventos para este día y filtro.' : 'No hay eventos para este mes y filtro.'}</Empty>}
       </div>
     </div>
   </section>;
