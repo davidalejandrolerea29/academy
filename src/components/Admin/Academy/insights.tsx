@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlertCircle, Banknote, CheckCircle2, Clock, GraduationCap, Users, Video } from 'lucide-react';
+import ListPagination, { useListPagination } from '../../UI/ListPagination';
 import { adminDate, Insights, stagePaymentLabels } from '../../../services/stageAdmin';
 
 const n = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
@@ -17,6 +18,7 @@ export function Finances({ data }: { data: Insights }) {
   const { finances: f } = data;
   const days = f.sandbox?.daily ?? [];
   const max = Math.max(1, ...days.map(d => d.amountCents));
+  const movements = useListPagination(days.filter(d => d.captures > 0), data.period.month);
   return <>
     <div className="aa-stats">
       <Stat icon={<Banknote size={20}/>} label="Ingresos reales del mes" value={f.realRevenue ? money(f.realRevenue.amountCents, f.realRevenue.currency) : 'Sin datos'} detail="No incluye cobros Sandbox." />
@@ -44,7 +46,8 @@ export function Finances({ data }: { data: Insights }) {
             </div>)}
           </figure>
           <details className="aa-chart-detail"><summary>Ver movimientos por día</summary>
-            <ul>{days.filter(d => d.captures > 0).map(d => <li key={d.date}>{d.date} · {money(d.amountCents, f.sandbox!.currency)} · {count(d.captures)} cobros simulados</li>)}</ul>
+            <ul>{movements.items.map(d => <li key={d.date}>{d.date} · {money(d.amountCents, f.sandbox!.currency)} · {count(d.captures)} cobros simulados</li>)}</ul>
+            <ListPagination controls={movements.controls} label="días con movimientos" />
           </details>
         </> : <Empty>No se registraron cobros simulados este mes.</Empty>}
       </> : <Empty>Datos de Sandbox no disponibles.</Empty>}
@@ -53,6 +56,7 @@ export function Finances({ data }: { data: Insights }) {
 }
 export function Courses({ data }: {data: Insights}) {
   const c = data.courses;
+  const calls = useListPagination(c.upcomingCalls ?? [], data.period.month);
   return <>
     <div className="aa-stats">
       <Stat icon={<GraduationCap size={20}/>} label="Alumnos" value={count(c.students)} />
@@ -63,9 +67,9 @@ export function Courses({ data }: {data: Insights}) {
     <section className="aa-card">
       <div className="aa-kicker">Clases y seguimiento</div><h2>Próximas videollamadas</h2>
       <p>Las grabaciones retenidas no representan un historial completo de clases realizadas.</p>
-      {c.upcomingCalls?.length ? <ul className="aa-event-list">
-        {c.upcomingCalls.map(event => <li key={event.id}><Video size={19}/><div><strong>{event.title}</strong><small>{event.teacherName || 'Sin profesor asignado'}</small></div><time dateTime={event.startsAt}>{adminDate(event.startsAt)}</time></li>)}
-      </ul> : <Empty>No hay próximas videollamadas en este período.</Empty>}
+      {calls.controls.total ? <><ul className="aa-event-list">
+        {calls.items.map(event => <li key={event.id}><Video size={19}/><div><strong>{event.title}</strong><small>{event.teacherName || 'Sin profesor asignado'}</small></div><time dateTime={event.startsAt}>{adminDate(event.startsAt)}</time></li>)}
+      </ul><ListPagination controls={calls.controls} label="videollamadas" /></> : <Empty>No hay próximas videollamadas en este período.</Empty>}
     </section>
   </>;
 }
@@ -75,6 +79,7 @@ export function Teachers({data}: {data: Insights}) {
   const rows = useMemo(() => data.teachers.filter(t => t.name.toLocaleLowerCase('es').includes(query.toLocaleLowerCase('es').trim()))
     .sort((a, b) => (b[metric] ?? -1) - (a[metric] ?? -1) || a.name.localeCompare(b.name, 'es')), [data.teachers, metric, query]);
   const max = Math.max(1, ...rows.map(t => t[metric] ?? 0));
+  const teachersPage = useListPagination(rows, JSON.stringify([data.period.month, query.trim().toLocaleLowerCase('es'), metric]));
   return <section className="aa-card">
     <div className="aa-kicker">Seguimiento por docente</div><h2>Actividad de profesores</h2>
     <p>Las clases y los minutos realizados solo reflejan grabaciones todavía disponibles.</p>
@@ -88,7 +93,7 @@ export function Teachers({data}: {data: Insights}) {
       {rows.slice(0, 8).map(t => <li key={t.id}><span>{t.name}</span><span className="aa-track" aria-hidden="true"><i style={{width: ((t[metric] ?? 0) / max * 100) + '%'}}/></span><strong>{count(t[metric])}</strong></li>)}
     </ul><div className="aa-table"><table>
       <caption>Datos por profesor del mes</caption><thead><tr><th>Profesor</th><th>Alumnos</th><th>Agendadas</th><th>Con grabación</th><th>Minutos</th></tr></thead>
-      <tbody>{rows.map(t => <tr key={t.id}><th scope="row">{t.name}</th><td>{count(t.students)}</td><td>{count(t.scheduledCalls)}</td><td>{count(t.recordedCalls)}</td><td>{count(t.recordedMinutes)}</td></tr>)}</tbody>
-    </table></div></> : <Empty>{query.trim() ? 'No encontramos profesores con ese nombre.' : 'No hay profesores registrados en este entorno.'}</Empty>}
+      <tbody>{teachersPage.items.map(t => <tr key={t.id}><th scope="row">{t.name}</th><td>{count(t.students)}</td><td>{count(t.scheduledCalls)}</td><td>{count(t.recordedCalls)}</td><td>{count(t.recordedMinutes)}</td></tr>)}</tbody>
+    </table></div><ListPagination controls={teachersPage.controls} label="profesores" /></> : <Empty>{query.trim() ? 'No encontramos profesores con ese nombre.' : 'No hay profesores registrados en este entorno.'}</Empty>}
   </section>;
 }

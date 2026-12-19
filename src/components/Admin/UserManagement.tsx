@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { User, UserRole, UserFormData, Option } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
+import ListPagination, { useListPagination } from '../UI/ListPagination';
 import BrandLoader from '../UI/BrandLoader';
 import { adminRequest, stagePaymentLabels, type StageAdminUser, type StagePaymentStatus } from '../../services/stageAdmin';
 import { apiFetch as fetch } from '../../services/apiFetch';
@@ -605,6 +606,8 @@ const UserManagement: React.FC = () => {
   });
 
 
+  const paged = useListPagination(filteredUsers, JSON.stringify([searchTerm.trim().toLowerCase(), roleFilter, paymentFilter]));
+
   if (loading || fetchingAssignments || authLoading) {
     return (
       <div className="ui-surface flex justify-center items-center p-8 bg-white rounded-2xl">
@@ -701,7 +704,7 @@ const UserManagement: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredUsers.map((user) => (
+              paged.items.map((user) => (
                 <tr key={user.id} className="block border-t border-gray-100 hover:bg-orange-50/40 mb-4 sm:mb-0 sm:table-row transition-colors duration-200 motion-reduce:transition-none">
                   <td data-label="Usuario" className="block sm:table-cell py-2 px-3 sm:py-3 sm:px-4 text-sm sm:text-base border-b sm:border-0 relative before:content-[attr(data-label)] before:font-bold before:block before:mb-0.5 sm:before:hidden"> {/* Añadir data-label y estilo para móviles */}
                       <div className="flex items-center space-x-1 sm:space-x-2"> 
@@ -743,6 +746,7 @@ const UserManagement: React.FC = () => {
             )}
           </tbody>
         </table>
+        <ListPagination controls={paged.controls} label="usuarios" />
       </div>}
       {showCredentialsModal && createdCredentials && (
   <ModalWrapper
