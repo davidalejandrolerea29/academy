@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Banknote, CalendarDays, GraduationCap, LayoutDashboard, Users, Video } from 'lucide-react';
-import { NavLink, Navigate, useLocation } from 'react-router-dom';
+import { Banknote, CalendarDays, GraduationCap, Users, Video } from 'lucide-react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { adminRequest, Insights } from '../../../services/stageAdmin';
 import Agenda from './agenda';
@@ -46,13 +46,17 @@ export default function AcademyAdmin() {
   const path = pathname.replace(/\/$/, '');
   const active = academySections.find(s => s.path === path);
   if (!active || !currentUser?.token || currentUser.role?.description !== 'Admin') return <Navigate to="/rooms" replace />;
-  return <div className="aa-page" key={currentUser.id}>
-    <header className="aa-hero"><div className="aa-kicker"><LayoutDashboard size={16}/> English New Path · Administración</div>
-      <h1>{active.label}</h1><p>{active.description}</p><span className="aa-staging">Entorno de testing · Solo personal autorizado</span>
+  return <div className="aa-page ui-page-enter container mx-auto py-4 px-2 sm:py-6 sm:px-4" key={currentUser.id}>
+    <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        <div className="flex items-center">
+          <active.icon className="w-6 h-6 sm:w-8 sm:h-8 text-orange-500 mr-2 sm:mr-3 shrink-0" aria-hidden="true" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-800">{active.label}</h1>
+        </div>
+        <p className="mt-2 text-sm text-gray-600">{active.description}</p>
+      </div>
+      <span className="self-start shrink-0 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-800">Entorno de testing</span>
     </header>
-    <nav className="aa-tabs" aria-label="Módulos de academia">
-      {academySections.map(item => <NavLink end to={item.path} key={item.path}><item.icon size={17} aria-hidden="true"/>{item.label}</NavLink>)}
-    </nav>
     {path === '/admin/entrevistas' || path === '/admin/calendario' ?
       <Agenda key={path} token={currentUser.token} mode={path === '/admin/entrevistas' ? 'interviews' : 'agenda'}/> :
       <InsightsPanel token={currentUser.token} path={path}/>}
